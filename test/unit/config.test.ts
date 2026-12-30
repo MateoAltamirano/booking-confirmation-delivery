@@ -3,7 +3,7 @@ import { describe, test } from 'node:test';
 import { readConfig } from '../../src/server/config.ts';
 
 describe('settings', () => {
-  test('have the timings from the spec by default', () => {
+  test('have the agreed timings by default', () => {
     const { timings, pushTimeoutMs } = readConfig({});
     assert.deepEqual(timings, { firstWaitMs: 5_000, maxWaitMs: 60_000, overdueAfterMs: 600_000 });
     assert.equal(pushTimeoutMs, 3_000);
@@ -20,7 +20,9 @@ describe('settings', () => {
     for (const value of ['', 'soon', '-1', '0', '1.5']) {
       assert.throws(() => readConfig({ MAX_WAIT_MS: value }), /MAX_WAIT_MS/, JSON.stringify(value));
     }
-    assert.throws(() => readConfig({ GUEST_DEVICE_URL: 'device' }), /GUEST_DEVICE_URL/);
+    for (const value of ['device', 'localhost:4000/confirmations', 'ftp://device.test/']) {
+      assert.throws(() => readConfig({ GUEST_DEVICE_URL: value }), /GUEST_DEVICE_URL/, value);
+    }
   });
 
   test('are refused when two attempts at the same delivery could overlap', () => {

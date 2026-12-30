@@ -11,4 +11,5 @@ We must keep trying until a confirmation is acknowledged, and the guest must nev
 ## Consequences
 
 - The guest device is part of the guarantee. It has to remember which deliveries it has shown, even across restarts, so it saves a confirmation before acknowledging it.
+- What the guest sees is that saved inbox. If the device crashes right after saving, the confirmation is there when it starts again, even if no notification ever popped up.
 - Any new channel needs a receiver that can recognise a repeated delivery ID.

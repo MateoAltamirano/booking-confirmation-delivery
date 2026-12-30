@@ -36,6 +36,7 @@ export async function createHttpInterface(options: HttpOptions): Promise<Fastify
   const app = Fastify({
     logger: logTo ? { stream: logTo, serializers: { req: withoutUrl } } : false,
     ajv: { customOptions: { coerceTypes: false } }, // 123 is not "123"
+    exposeHeadRoutes: false, // HEAD would get its own limit, and so a second chance to guess codes
   });
   await app.register(rateLimit, { global: false });
 
@@ -49,7 +50,7 @@ export async function createHttpInterface(options: HttpOptions): Promise<Fastify
     { schema: { body: bookingRequest } },
     async (request, reply) => {
       const { reservationId, guest } = request.body;
-      const result = await bookings.book(reservationId, guest.toLowerCase(), now());
+      const result = await bookings.book(reservationId, guest.toLowerCase());
       switch (result.outcome) {
         case 'created':
           return reply.code(201).send(status(result.booking));
@@ -67,7 +68,7 @@ export async function createHttpInterface(options: HttpOptions): Promise<Fastify
     '/acknowledgements',
     { schema: { body: acknowledgement } },
     async (request, reply) => {
-      const isKnown = await bookings.acknowledge(request.body.deliveryId, now());
+      const isKnown = await bookings.acknowledge(request.body.deliveryId);
       return isKnown ? reply.code(204).send() : fail(reply, 404, 'There is no such delivery.');
     },
   );

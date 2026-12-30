@@ -11,7 +11,7 @@
     "start": "node src/server/main.ts",
     "guest-device": "node src/guest-device/main.ts",
     "demo": "node scripts/demo.ts",
-    "test": "node --test \"test/**/*.test.ts\"",
+    "test": "node --test --test-force-exit --test-timeout=30000 \"test/**/*.test.ts\"",
     "typecheck": "tsc"
   },
   "dependencies": {

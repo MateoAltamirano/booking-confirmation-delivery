@@ -5,6 +5,7 @@ import { describe, test } from 'node:test';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { Inbox } from '../src/guest-device/inbox.ts';
 import type { Channel } from '../src/server/channel.ts';
+import { eventually } from './support/eventually.ts';
 import { MINUTE, SECOND, TestSystem } from './support/test-system.ts';
 
 describe('delivery', () => {
@@ -28,7 +29,7 @@ describe('delivery', () => {
     await system.book('R123', 'ana@example.com');
     await system.pass(0);
 
-    // From the spec: 5, 10, 20, 40, then 60 seconds, each up to 20% shorter or longer.
+    // The agreed waits are 5, 10, 20, 40, then 60 seconds, each up to 20% shorter or longer.
     let attempts = 1;
     for (const wait of [5, 10, 20, 40, 60, 60]) {
       await system.pass(0.8 * wait * SECOND - 1);
@@ -113,6 +114,7 @@ describe('delivery', () => {
   test('is not held up by another guest whose device never answers', async (t) => {
     const reached: string[] = [];
     let release = () => {};
+    t.after(() => release());
     const channel: Channel = {
       push({ guest }) {
         reached.push(guest);
@@ -123,30 +125,47 @@ describe('delivery', () => {
     system.dispatcher.start();
 
     await system.book('R1', 'silent@example.com');
-    while (reached.length === 0) await sleep(10);
+    await eventually('the silent device is tried', () => reached.includes('silent@example.com'));
     await system.book('R2', 'ana@example.com');
-    await sleep(500);
-
-    assert.deepEqual(reached, ['silent@example.com', 'ana@example.com']);
-    release();
+    await eventually("Ana's device is tried", () => reached.includes('ana@example.com'));
   });
 
-  test('limits how many attempts run at the same time', async (t) => {
-    let running = 0;
-    let mostAtOnce = 0;
+  test('never runs more than 100 attempts at the same time', async (t) => {
+    let started = 0;
+    let release = () => {};
+    const released = new Promise<void>((resolve) => (release = resolve));
+    t.after(() => release());
     const channel: Channel = {
-      async push() {
-        mostAtOnce = Math.max(mostAtOnce, ++running);
-        await sleep(1);
-        running--;
+      push() {
+        started++;
+        return released;
       },
     };
-    const system = await TestSystem.start(t, { channel });
-    for (let index = 0; index < 120; index++) await system.book(`R${index}`, `guest${index}@example.com`);
+    const system = await TestSystem.start(t, { channel, now: Date.now });
+    await Promise.all(Array.from({ length: 110 }, (_, i) => system.book(`R${i}`, `guest${i}@example.com`)));
 
+    system.dispatcher.start();
+    await eventually('the first 100 attempts start', () => started >= 100);
+    await sleep(600); // more than two further rounds
+    assert.equal(started, 100);
+
+    release();
+    await eventually('the others follow', () => started === 110);
+  });
+
+  test('tries new bookings first when there is too much to do at once', async (t) => {
+    const system = await TestSystem.start(t);
+    system.devices.behaviour = 'offline';
+    await Promise.all(Array.from({ length: 100 }, (_, i) => system.book(`R${i}`, `guest${i}@example.com`)));
     await system.pass(0);
 
-    assert.equal(mostAtOnce, 100);
+    system.wait(6 * SECOND); // all 100 are due again
+    await system.book('NEW', 'ana@example.com');
+    await system.pass(0); // 101 are due, and there is room for 100
+
+    const secondRound = system.devices.pushes.slice(100).map(({ reservationId }) => reservationId);
+    assert.equal(secondRound.length, 100);
+    assert.ok(secondRound.includes('NEW'));
   });
 
   test('resumes by itself after the disk fails for a while', async (t) => {
@@ -156,29 +175,30 @@ describe('delivery', () => {
 
     await rm(dataDirectory, { recursive: true });
     system.dispatcher.start();
-    await sleep(300);
+    await eventually('the failure is logged', () => system.logs.some((line) => line.includes('could not start')));
     assert.equal(system.devices.pushes.length, 0, 'must not send what it could not save');
 
     await mkdir(dataDirectory);
-    await sleep(500);
-    assert.equal(system.devices.shown.length, 1);
+    await eventually('the confirmation arrives', () => system.devices.shown.length === 1);
   });
 
-  test('lets attempts in progress finish when the server shuts down', async (t) => {
-    let finished = false;
+  test('finishes attempts in progress before shutting down, and still accepts their acknowledgements', async (t) => {
+    let started = false;
+    let acknowledgement = 0;
     const channel: Channel = {
-      async push() {
-        await sleep(200);
-        finished = true;
+      async push({ deliveryId }) {
+        started = true;
+        await sleep(100);
+        acknowledgement = (await system.acknowledge(deliveryId)).statusCode;
       },
     };
     const system = await TestSystem.start(t, { channel, now: Date.now });
     await system.book('R123', 'ana@example.com');
     system.dispatcher.start();
-    await sleep(100);
+    await eventually('the attempt starts', () => started);
 
     await system.shutDown();
 
-    assert.equal(finished, true);
+    assert.equal(acknowledgement, 204);
   });
 });

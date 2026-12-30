@@ -11,7 +11,6 @@ export type DispatcherOptions = Readonly<{
   bookings: Bookings;
   channel: Channel;
   timings: RetryTimings;
-  now: () => number;
   log: FastifyBaseLogger;
 }>;
 
@@ -55,8 +54,8 @@ export class Dispatcher {
   }
 
   async #startDueAttempts(): Promise<void> {
-    const { bookings, now, timings } = this.#options;
-    const due = await bookings.startDueAttempts(now(), MAX_ATTEMPTS_AT_ONCE - this.#inProgress.size, (attempt) =>
+    const { bookings, timings } = this.#options;
+    const due = await bookings.startDueAttempts(MAX_ATTEMPTS_AT_ONCE - this.#inProgress.size, (attempt) =>
       waitAfterAttempt(attempt, timings),
     );
     for (const booking of due) {
@@ -78,6 +77,6 @@ export class Dispatcher {
 
 /** `fetch` hides the useful part, such as ECONNREFUSED, in the cause. */
 function reasonOf(error: unknown): string {
-  const { message, cause } = error as Error & { cause?: { code?: string } };
-  return cause?.code ?? message;
+  const { message, cause } = error as Error & { cause?: { code?: string; message?: string } };
+  return cause?.code ?? cause?.message ?? message;
 }

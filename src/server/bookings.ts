@@ -26,6 +26,12 @@ export function isOverdue(booking: Booking, now: number, overdueAfterMs: number)
 /** Keyed by confirmation code, so two bookings cannot share one. */
 type BookingsByCode = Readonly<Record<string, Booking>>;
 
+export type BookingsOptions = Readonly<{
+  now?: () => number;
+  /** Lets tests use so few codes that bookings compete for them. */
+  codeAlphabet?: string | undefined;
+}>;
+
 export type BookResult =
   | { outcome: 'created' | 'already-booked'; booking: Booking }
   | { outcome: 'different-contact' }
@@ -35,24 +41,26 @@ export type BookResult =
  * All bookings and the rules that protect them.
  *
  * Every rule checks and changes the bookings inside a single update of the file. Updates run one at a time,
- * so two requests can never act on the same outdated picture.
+ * so two requests can never act on the same outdated picture. For the same reason, the clock is read inside
+ * the update: a change may have to queue first.
  */
 export class Bookings {
   readonly #file: DurableFile<BookingsByCode>;
+  readonly #now: () => number;
   readonly #codeAlphabet: string | undefined;
 
-  private constructor(file: DurableFile<BookingsByCode>, codeAlphabet?: string) {
+  private constructor(file: DurableFile<BookingsByCode>, { now = Date.now, codeAlphabet }: BookingsOptions) {
     this.#file = file;
+    this.#now = now;
     this.#codeAlphabet = codeAlphabet;
   }
 
-  /** `codeAlphabet` lets tests use so few codes that they run into each other. */
-  static async open(path: string, codeAlphabet?: string): Promise<Bookings> {
-    return new Bookings(await DurableFile.open<BookingsByCode>(path, {}), codeAlphabet);
+  static async open(path: string, options: BookingsOptions = {}): Promise<Bookings> {
+    return new Bookings(await DurableFile.open<BookingsByCode>(path, {}), options);
   }
 
   /** Books a reservation once. Asking again returns the same booking, so callers can safely retry. */
-  book(reservationId: string, contact: string, now: number): Promise<BookResult> {
+  book(reservationId: string, contact: string): Promise<BookResult> {
     return this.#file.update<BookResult>((bookings) => {
       const existing = Object.values(bookings).find((booking) => booking.reservationId === reservationId);
       if (existing) {
@@ -66,6 +74,7 @@ export class Bookings {
       const confirmationCode = drawUnusedCode(bookings, this.#codeAlphabet);
       if (!confirmationCode) return { value: bookings, result: { outcome: 'no-code-left' } };
 
+      const now = this.#now();
       const booking: Booking = {
         confirmationCode,
         reservationId,
@@ -85,12 +94,15 @@ export class Bookings {
    *
    * This is saved before anything is sent, and it is the only rule behind retries. If no acknowledgement arrives
    * in time, for whatever reason, the delivery is simply due again. That includes a crash of this server.
+   *
+   * Deliveries with the fewest attempts go first, so devices that never answer cannot hold up new bookings.
    */
-  startDueAttempts(now: number, limit: number, waitAfterAttempt: (attempt: number) => number): Promise<Booking[]> {
+  startDueAttempts(limit: number, waitAfterAttempt: (attempt: number) => number): Promise<Booking[]> {
     return this.#file.update((bookings) => {
+      const now = this.#now();
       const started = Object.values(bookings)
         .filter((booking) => !isDelivered(booking) && booking.nextAttemptAt <= now)
-        .sort((a, b) => a.nextAttemptAt - b.nextAttemptAt)
+        .sort((a, b) => a.attempts - b.attempts || a.nextAttemptAt - b.nextAttemptAt)
         .slice(0, limit)
         .map((booking) => {
           const attempts = booking.attempts + 1;
@@ -104,13 +116,13 @@ export class Bookings {
   }
 
   /** Marks a delivery as delivered. Repeated and late acknowledgements are fine. Resolves with whether it exists. */
-  acknowledge(deliveryId: string, now: number): Promise<boolean> {
+  acknowledge(deliveryId: string): Promise<boolean> {
     return this.#file.update((bookings) => {
       const booking = Object.values(bookings).find((candidate) => candidate.deliveryId === deliveryId);
       if (!booking) return { value: bookings, result: false };
       if (isDelivered(booking)) return { value: bookings, result: true };
 
-      const delivered = { ...booking, deliveredAt: now };
+      const delivered = { ...booking, deliveredAt: this.#now() };
       return { value: { ...bookings, [booking.confirmationCode]: delivered }, result: true };
     });
   }

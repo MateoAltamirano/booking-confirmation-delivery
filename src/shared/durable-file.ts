@@ -68,7 +68,7 @@ async function readJson<T>(path: string, fallback: T): Promise<T> {
 /** Replaces a file in one step: write a copy, flush it to disk, then rename it over the original. */
 async function replaceFile(path: string, contents: string): Promise<void> {
   const copy = `${path}.tmp`;
-  const file = await open(copy, 'w');
+  const file = await open(copy, 'w', 0o600); // only for the user who runs this, as it holds personal data
   try {
     await file.writeFile(contents);
     await file.sync();

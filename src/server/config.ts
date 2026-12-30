@@ -7,22 +7,26 @@ export type Config = Readonly<{
   guestDeviceUrl: string;
   pushTimeoutMs: number;
   lookupsPerMinute: number;
+  stopWithinMs: number;
   timings: RetryTimings & Readonly<{ overdueAfterMs: number }>;
 }>;
 
+type Environment = Readonly<Record<string, string | undefined>>;
+
 /** Reads the settings, or throws an error that names the one that is wrong. */
-export function readConfig(env: Readonly<Record<string, string | undefined>>): Config {
+export function readConfig(env: Environment): Config {
   const config: Config = {
     host: env.HOST ?? 'localhost',
-    port: positiveInteger(env, 'PORT', 3000),
+    port: wholeNumber(env, 'PORT', 3000, 0), // 0 picks any free port
     dataFile: env.DATA_FILE ?? 'data/bookings.json',
     guestDeviceUrl: url(env, 'GUEST_DEVICE_URL', 'http://localhost:4000/confirmations'),
-    pushTimeoutMs: positiveInteger(env, 'PUSH_TIMEOUT_MS', 3_000),
-    lookupsPerMinute: positiveInteger(env, 'LOOKUPS_PER_MINUTE', 30),
+    pushTimeoutMs: wholeNumber(env, 'PUSH_TIMEOUT_MS', 3_000),
+    lookupsPerMinute: wholeNumber(env, 'LOOKUPS_PER_MINUTE', 30),
+    stopWithinMs: wholeNumber(env, 'STOP_WITHIN_MS', 5_000), // Docker kills after 10 seconds
     timings: {
-      firstWaitMs: positiveInteger(env, 'FIRST_WAIT_MS', 5_000),
-      maxWaitMs: positiveInteger(env, 'MAX_WAIT_MS', 60_000),
-      overdueAfterMs: positiveInteger(env, 'OVERDUE_AFTER_MS', 600_000),
+      firstWaitMs: wholeNumber(env, 'FIRST_WAIT_MS', 5_000),
+      maxWaitMs: wholeNumber(env, 'MAX_WAIT_MS', 60_000),
+      overdueAfterMs: wholeNumber(env, 'OVERDUE_AFTER_MS', 600_000),
     },
   };
 
@@ -36,15 +40,19 @@ export function readConfig(env: Readonly<Record<string, string | undefined>>): C
   return config;
 }
 
-function positiveInteger(env: Readonly<Record<string, string | undefined>>, name: string, fallback: number): number {
+function wholeNumber(env: Environment, name: string, fallback: number, minimum = 1): number {
   const text = env[name];
   if (text === undefined) return fallback;
-  if (!/^[1-9]\d*$/.test(text)) throw new Error(`${name} must be a positive whole number, but it is "${text}".`);
+  if (!/^\d+$/.test(text) || Number(text) < minimum) {
+    throw new Error(`${name} must be a whole number of at least ${minimum}, but it is "${text}".`);
+  }
   return Number(text);
 }
 
-function url(env: Readonly<Record<string, string | undefined>>, name: string, fallback: string): string {
+function url(env: Environment, name: string, fallback: string): string {
   const text = env[name] ?? fallback;
-  if (!URL.canParse(text)) throw new Error(`${name} must be a URL, but it is "${text}".`);
+  if (!/^https?:\/\//.test(text) || !URL.canParse(text)) {
+    throw new Error(`${name} must start with http:// or https://, but it is "${text}".`);
+  }
   return text;
 }

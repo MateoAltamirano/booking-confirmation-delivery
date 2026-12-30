@@ -55,7 +55,7 @@ export class TestSystem {
 
   /** Stops the server the way a deployment does. */
   shutDown(): Promise<void> {
-    return this.#server.app.close();
+    return this.#server.stop();
   }
 
   get dispatcher() {
@@ -66,14 +66,23 @@ export class TestSystem {
     this.#server.app.get(url, () => '');
   }
 
+  /** Lets time pass. */
+  wait(milliseconds: number): void {
+    this.#now += milliseconds;
+  }
+
   /** Lets time pass, then makes the attempts that have become due. */
   async pass(milliseconds: number): Promise<void> {
-    this.#now += milliseconds;
+    this.wait(milliseconds);
     await this.dispatcher.deliverDue();
   }
 
   get(url: string) {
     return this.#server.app.inject({ method: 'GET', url });
+  }
+
+  head(url: string) {
+    return this.#server.app.inject({ method: 'HEAD', url });
   }
 
   post(url: string, payload: object) {

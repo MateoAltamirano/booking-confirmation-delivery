@@ -35,6 +35,14 @@ describe('looking up a booking', () => {
     assert.equal((await system.book('R123', 'ana@example.com')).statusCode, 201, 'bookings are not limited');
   });
 
+  test('does not answer HEAD requests, which would get around the limit', async (t) => {
+    const system = await TestSystem.start(t);
+    await system.book('R123', 'ana@example.com');
+    await system.pass(0);
+
+    assert.equal((await system.head(`/${system.devices.shown[0]!.confirmationCode}`)).statusCode, 404);
+  });
+
   test('never leaves a code, contact or delivery ID in the logs', async (t) => {
     const system = await TestSystem.start(t, { lookupsPerMinute: 5 });
     await system.book('R123', 'ana@example.com');

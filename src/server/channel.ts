@@ -25,6 +25,7 @@ export class WebhookChannel implements Channel {
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify(confirmation),
       signal: AbortSignal.timeout(this.#timeoutMs),
+      redirect: 'error', // the code must not go to an address we did not choose
     });
     await response.body?.cancel(); // we only need the status, and this frees the connection
     if (!response.ok) throw new Error(`the guest device answered ${response.status}`);

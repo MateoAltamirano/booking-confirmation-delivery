@@ -1,10 +1,9 @@
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { once } from 'node:events';
-import { mkdir, readFile, rm, writeFile } from 'node:fs/promises';
+import { mkdir, readFile, rm, stat, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { describe, test } from 'node:test';
-import { setTimeout as sleep } from 'node:timers/promises';
 import { DurableFile } from '../../src/shared/durable-file.ts';
 import { temporaryDirectory } from '../support/temporary-directory.ts';
 
@@ -63,6 +62,12 @@ describe('durable file', () => {
     assert.equal(await file.update((value) => ({ value, result: 'unchanged' })), 'unchanged');
   });
 
+  test('can only be read by the user who runs the program', { skip: process.platform === 'win32' }, async (t) => {
+    const path = join(await temporaryDirectory(t), 'count.json');
+    await (await DurableFile.open(path, 0)).update(increment);
+    assert.equal((await stat(path)).mode & 0o777, 0o600);
+  });
+
   test('refuses to open a damaged file and leaves it as it was', async (t) => {
     const path = join(await temporaryDirectory(t), 'count.json');
 
@@ -84,7 +89,8 @@ describe('durable file', () => {
       writer.stdout.setEncoding('utf8').on('data', (chunk) => (output += chunk));
 
       await once(writer.stdout, 'data');
-      await sleep(20 + Math.random() * 60);
+      // Whatever a reader finds at any moment is what a crash at that moment would leave behind.
+      for (const end = Date.now() + 20 + Math.random() * 60; Date.now() < end; ) JSON.parse(await readFile(path, 'utf8'));
       writer.kill('SIGKILL');
       await once(writer, 'close');
 

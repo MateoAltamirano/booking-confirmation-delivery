@@ -42,6 +42,18 @@ describe('webhook channel', () => {
     await assert.rejects(new WebhookChannel(url, 1_000).push(confirmation), /503/);
   });
 
+  test('does not follow redirects, so the code never goes to another address', async (t) => {
+    let isLeaked = false;
+    const elsewhere = await listen(t, (_request, response) => {
+      isLeaked = true;
+      response.writeHead(202).end();
+    });
+    const url = await listen(t, (_request, response) => response.writeHead(307, { location: elsewhere }).end());
+
+    await assert.rejects(new WebhookChannel(url, 1_000).push(confirmation));
+    assert.equal(isLeaked, false);
+  });
+
   test('gives up on a device that accepts the connection but never answers', async (t) => {
     const url = await listen(t, () => {});
     await assert.rejects(new WebhookChannel(url, 50).push(confirmation), { name: 'TimeoutError' });

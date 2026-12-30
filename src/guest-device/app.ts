@@ -19,7 +19,7 @@ export type GuestDevicesOptions = Readonly<{
 export async function createGuestDevices({ inboxFile, acknowledgementsUrl, print }: GuestDevicesOptions): Promise<FastifyInstance> {
   const inbox = await Inbox.open(inboxFile);
   const modes = new Map<string, Mode>();
-  const modeOf = (guest: string) => modes.get(guest) ?? 'online';
+  const modeOf = (guest: string) => modes.get(guest) ?? 'online'; // guests are in lower case, as the server sends them
   const app = Fastify();
 
   app.post<{ Body: Confirmation }>('/confirmations', async (request, reply) => {
@@ -30,6 +30,7 @@ export async function createGuestDevices({ inboxFile, acknowledgementsUrl, print
     }
 
     // Saved before it is acknowledged. The other way round, a crash in between would lose it.
+    // The saved inbox is what the guest sees. Printing only draws attention to it.
     const isNew = await inbox.receive(request.body);
     print(isNew ? `${guest} sees: your code for ${reservationId} is ${confirmationCode}` : `${guest}: repeat dropped`);
 
@@ -51,14 +52,15 @@ export async function createGuestDevices({ inboxFile, acknowledgementsUrl, print
     '/devices/:guest',
     { schema: { body: { type: 'object', required: ['mode'], properties: { mode: { enum: MODES } } } } },
     async (request) => {
-      modes.set(request.params.guest, request.body.mode);
-      print(`${request.params.guest} is now ${request.body.mode}`);
+      const guest = request.params.guest.toLowerCase();
+      modes.set(guest, request.body.mode);
+      print(`${guest} is now ${request.body.mode}`);
       return { mode: request.body.mode };
     },
   );
 
   app.get<{ Params: { guest: string } }>('/devices/:guest', async (request) => {
-    const { guest } = request.params;
+    const guest = request.params.guest.toLowerCase();
     return { mode: modeOf(guest), received: await inbox.entriesFor(guest) };
   });
 
