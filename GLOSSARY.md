@@ -1,0 +1,65 @@
+# Booking Confirmation Delivery
+
+Gives every booking a confirmation code and keeps trying until the guest has received it, exactly once from the guest's point of view.
+
+## Language
+
+### Bookings
+
+**Reservation**:
+The stay itself, owned by the upstream booking system and known here only by its reservation ID.
+_Avoid_: Order, stay
+
+**Booking**:
+Our record of one reservation and the guest to contact about it. A reservation has exactly one booking, however many times it is submitted.
+_Avoid_: Reservation (for our own record), order
+
+**Guest**:
+The person who made the reservation and must receive its confirmation.
+_Avoid_: User, customer, client
+
+**Contact**:
+The address that identifies the guest, such as an email address. A booking has exactly one.
+_Avoid_: Recipient, account
+
+**Confirmation Code**:
+The five-character code that identifies a booking to its guest. No two bookings share one.
+_Avoid_: Token, reference, booking ID
+
+### Delivery
+
+**Confirmation**:
+The message that gives a guest their confirmation code. A booking has exactly one.
+_Avoid_: Notification, email
+
+**Guest Device**:
+The device that receives a confirmation, shows it to the guest once, and acknowledges it.
+_Avoid_: Client, receiver, subscriber
+
+**Delivery**:
+The whole effort to get one confirmation to its guest, from the first attempt until it is acknowledged.
+_Avoid_: Send, attempt
+
+**Attempt**:
+One try at sending a confirmation to the guest device. A delivery can take many.
+_Avoid_: Delivery, retry
+
+**Received**:
+Shown to the guest by their device. A confirmation is received once, even when several attempts arrive.
+_Avoid_: Sent, delivered
+
+**Acknowledgement**:
+The guest device's statement that the confirmation was received.
+_Avoid_: Receipt, response, callback
+
+**Pending**:
+Said of a delivery that has not been acknowledged yet.
+_Avoid_: Sent, in progress, failed
+
+**Delivered**:
+Said of a delivery whose acknowledgement has reached us. A successful attempt alone does not count.
+_Avoid_: Sent, received
+
+**Overdue**:
+Said of a pending delivery that has gone unacknowledged long enough for a person to step in. Attempts continue.
+_Avoid_: Failed, expired, dead

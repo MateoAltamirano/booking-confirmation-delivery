@@ -1,0 +1,25 @@
+{
+  "name": "booking-confirmation-delivery",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Delivers a booking's confirmation code to its guest until it is acknowledged, and shows it only once.",
+  "type": "module",
+  "engines": {
+    "node": ">=22.18"
+  },
+  "scripts": {
+    "start": "node src/server/main.ts",
+    "guest-device": "node src/guest-device/main.ts",
+    "demo": "node scripts/demo.ts",
+    "test": "node --test \"test/**/*.test.ts\"",
+    "typecheck": "tsc"
+  },
+  "dependencies": {
+    "@fastify/rate-limit": "^11.3.1",
+    "fastify": "^5.12.10"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "typescript": "^7.1.2"
+  }
+}
