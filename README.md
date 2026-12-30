@@ -85,7 +85,7 @@ Good places to start reading: the rules in [bookings.ts](src/server/bookings.ts)
 - **A support view and counts for monitoring**, so that an overdue confirmation gets noticed.
 - **Limited lookups, masked contacts and logs without codes.**
 - **A clean stop.** On Ctrl+C the server finishes the attempts in progress, and never takes longer than 5 seconds.
-- **CI** that runs the type check, the tests and the demo on Node 22, 24 and 26.
+- **CI** that runs the type check, the tests and the demo on Node 22, 24 and 26. When I published this, GitHub was [not starting jobs for many accounts](https://github.com/orgs/community/discussions/216825), so the checks may still show as waiting. The same steps pass on Linux in Docker with all three versions.
 
 ## ASSUMPTIONS
 
@@ -131,7 +131,7 @@ To check the tests themselves, Claude broke the code on purpose in 51 different 
 
 ## TIME SPENT
 
-**3 h 10 min** on 30 December 2026, counted from 11:42 without subtracting pauses.
+**3 h 15 min** on 30 December 2026, counted from 11:42 without subtracting pauses.
 
 | Work | Time |
 | --- | --- |
@@ -141,4 +141,4 @@ To check the tests themselves, Claude broke the code on purpose in 51 different 
 | Fixes and README | 21 min |
 | Last checks and publishing | 31 min |
 | Extra: a device reports that it is back online | 19 min |
-| Publishing the extra, including the wait before it | 25 min |
+| Publishing the extra, including the wait before it | 30 min |
