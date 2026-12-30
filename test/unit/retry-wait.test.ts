@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
-import { waitAfterAttempt } from '../../src/server/retry-wait.ts';
+import { shortestWait, waitAfterAttempt } from '../../src/server/retry-wait.ts';
 
 const timings = { firstWaitMs: 5_000, maxWaitMs: 60_000 };
 const waits = (attempts: number[], random: number) =>
@@ -18,5 +18,11 @@ describe('wait after an attempt', () => {
   test('varies by up to 20% either way, so guests are not all retried at once', () => {
     assert.deepEqual(waits([1, 5], 0), [4_000, 48_000]);
     assert.deepEqual(waits([1, 5], 1), [6_000, 72_000]);
+  });
+
+  test('is never below the shortest wait, whichever limit is lower', () => {
+    assert.equal(shortestWait(timings), 4_000);
+    assert.equal(shortestWait({ firstWaitMs: 5_000, maxWaitMs: 1_000 }), 800);
+    assert.equal(waitAfterAttempt(1, { firstWaitMs: 5_000, maxWaitMs: 1_000 }, () => 0), 800);
   });
 });

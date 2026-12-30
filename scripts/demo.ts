@@ -30,7 +30,7 @@ try {
 }
 
 async function playStory(): Promise<void> {
-  console.log('The waits between attempts are shortened to about one second.');
+  console.log('The waits between attempts are shortened to about 1, 2 and then 3 seconds.');
   await startDevices();
   let server = await startServer();
 
@@ -53,15 +53,19 @@ async function playStory(): Promise<void> {
   server = await startServer();
   check('the booking is still there, and so are its attempts', (await deliveryStatus()).attempts >= attempts);
 
-  step(4, "Ana's device is back online, but its acknowledgements get lost");
-  await setMode('losing-acknowledgements');
-  const { confirmationCode: code } = await until('two repeats', async () => {
-    const [first] = await received();
-    return first && first.repeatsDropped >= 2 && first;
+  step(4, "Ana's device is back online and tells the server, but its acknowledgements get lost");
+  const nextAttemptAt = await until('a wait that is worth skipping', async () => {
+    const dueAt = Date.parse((await deliveryStatus()).nextAttemptAt);
+    return dueAt > Date.now() + 1_500 && dueAt;
   });
+  await setMode('losing-acknowledgements');
+  const { confirmationCode: code } = await until('the confirmation', async () => (await received())[0]);
+  const secondsEarly = (nextAttemptAt - Date.now()) / 1_000;
   console.log(`   Ana sees: your code is ${styleText('bold', code)}`);
-  check('the server could not know that it arrived, so it sent it again', (await deliveryStatus()).deliveryStatus === 'pending');
-  check('the device dropped the repeats, so Ana saw it once', (await received()).length === 1);
+  check(`the server did not wait for the next due time, ${secondsEarly.toFixed(1)} seconds later`, secondsEarly > 0);
+  await until('a repeat', async () => (await received())[0]!.repeatsDropped > 0);
+  check('it could not know that the confirmation arrived, so it sent it again', (await deliveryStatus()).deliveryStatus === 'pending');
+  check('the device dropped the repeat, so Ana saw it once', (await received()).length === 1);
   check('the code was not in the reply to the booking system', !booked.text.includes(code));
 
   step(5, 'The acknowledgements get through');
@@ -70,8 +74,7 @@ async function playStory(): Promise<void> {
     const delivery = await deliveryStatus();
     return delivery.deliveryStatus === 'delivered' && delivery;
   });
-  await sleep(2_500); // twice the longest wait
-  check(`delivered after ${delivered.attempts} attempts, and no more follow`, (await deliveryStatus()).attempts === delivered.attempts);
+  check(`delivered after ${delivered.attempts} attempts`, delivered.attempts > attempts);
 
   step(6, 'Ana looks up the booking with the code');
   const found = await request('GET', `${serverUrl}/${code}`);
@@ -80,8 +83,9 @@ async function playStory(): Promise<void> {
 
   step(7, 'The booking system sends the same request again');
   const repeated = await request('POST', `${serverUrl}/bookings`, { reservationId: 'R123', guest: GUEST });
-  await sleep(1_500);
-  check('it gets the same booking, and Ana gets nothing new', repeated.status === 200 && (await received()).length === 1);
+  check('it gets the same booking', repeated.status === 200);
+  await sleep(4_000); // more than the longest wait
+  check('no attempts follow, and Ana gets nothing new', (await deliveryStatus()).attempts === delivered.attempts && (await received()).length === 1);
 
   console.log(styleText('green', `\nEverything held: ${delivered.attempts} attempts, 1 confirmation received.`));
 }
@@ -92,7 +96,7 @@ function startServer(): Promise<ChildProcess> {
     DATA_FILE: join(directory, 'bookings.json'),
     GUEST_DEVICE_URL: `${devicesUrl}/confirmations`,
     FIRST_WAIT_MS: '1000',
-    MAX_WAIT_MS: '1000',
+    MAX_WAIT_MS: '3000',
     PUSH_TIMEOUT_MS: '500',
   });
 }
@@ -101,7 +105,7 @@ function startDevices(): Promise<ChildProcess> {
   return start('guest-devices', 'src/guest-device/main.ts', `${devicesUrl}/devices/${GUEST}`, {
     PORT: new URL(devicesUrl).port,
     INBOX_FILE: join(directory, 'guest-devices.json'),
-    ACKNOWLEDGEMENTS_URL: `${serverUrl}/acknowledgements`,
+    SERVER_URL: serverUrl,
   });
 }
 
@@ -124,7 +128,8 @@ async function request(method: string, url: string, body?: object) {
 }
 
 async function deliveryStatus() {
-  return (await (await fetch(`${serverUrl}/bookings/R123`)).json()) as { deliveryStatus: string; attempts: number };
+  const response = await fetch(`${serverUrl}/bookings/R123`);
+  return (await response.json()) as { deliveryStatus: string; attempts: number; nextAttemptAt: string };
 }
 
 async function received() {

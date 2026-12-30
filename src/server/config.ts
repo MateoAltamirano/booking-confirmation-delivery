@@ -1,4 +1,4 @@
-import { type RetryTimings, WAIT_VARIATION } from './retry-wait.ts';
+import { type RetryTimings, shortestWait } from './retry-wait.ts';
 
 export type Config = Readonly<{
   host: string;
@@ -30,8 +30,7 @@ export function readConfig(env: Environment): Config {
     },
   };
 
-  const { firstWaitMs, maxWaitMs } = config.timings;
-  const shortestWaitMs = Math.min(firstWaitMs, maxWaitMs) * (1 - WAIT_VARIATION);
+  const shortestWaitMs = shortestWait(config.timings);
   if (config.pushTimeoutMs >= shortestWaitMs) {
     throw new Error(
       `PUSH_TIMEOUT_MS must be below ${shortestWaitMs}, the shortest wait between attempts. Otherwise they could overlap.`,

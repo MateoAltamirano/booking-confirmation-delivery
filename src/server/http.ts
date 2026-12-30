@@ -15,12 +15,14 @@ export type HttpOptions = Readonly<{
   logTo?: LogDestination | undefined;
 }>;
 
+const contact = { type: 'string', format: 'email', maxLength: 254 };
+
 const bookingRequest = {
   type: 'object',
   required: ['reservationId', 'guest'],
   properties: {
     reservationId: { type: 'string', pattern: '^\\S{1,100}$' },
-    guest: { type: 'string', format: 'email', maxLength: 254 },
+    guest: contact,
   },
 };
 
@@ -28,6 +30,12 @@ const acknowledgement = {
   type: 'object',
   required: ['deliveryId'],
   properties: { deliveryId: { type: 'string' } },
+};
+
+const reconnection = {
+  type: 'object',
+  required: ['guest'],
+  properties: { guest: contact },
 };
 
 /** Translates between HTTP and the bookings. It holds no rules about delivery. */
@@ -72,6 +80,11 @@ export async function createHttpInterface(options: HttpOptions): Promise<Fastify
       return isKnown ? reply.code(204).send() : fail(reply, 404, 'There is no such delivery.');
     },
   );
+
+  app.post<{ Body: { guest: string } }>('/reconnections', { schema: { body: reconnection } }, async (request, reply) => {
+    await bookings.bringAttemptsForward(request.body.guest.toLowerCase());
+    return reply.code(204).send(); // the answer does not tell whether this guest has a booking
+  });
 
   app.get<{ Params: { code: string } }>(
     '/:code',

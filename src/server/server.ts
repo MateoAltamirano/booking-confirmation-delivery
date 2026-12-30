@@ -25,10 +25,10 @@ export type Server = Readonly<{
 /** Puts the server together. The caller decides when it starts listening and delivering. */
 export async function createServer(options: ServerOptions): Promise<Server> {
   const { dataFile, channel, timings, lookupsPerMinute, now = Date.now, logTo, codeAlphabet } = options;
-  const bookings = await Bookings.open(dataFile, { now, codeAlphabet });
+  const bookings = await Bookings.open(dataFile, { timings, now, codeAlphabet });
   const { overdueAfterMs } = timings;
   const app = await createHttpInterface({ bookings, now, overdueAfterMs, lookupsPerMinute, logTo });
-  const dispatcher = new Dispatcher({ bookings, channel, timings, log: app.log });
+  const dispatcher = new Dispatcher({ bookings, channel, log: app.log });
 
   let stopped: Promise<void> | undefined;
   async function stop(): Promise<void> {

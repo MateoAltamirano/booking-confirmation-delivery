@@ -52,6 +52,10 @@ _Avoid_: Sent, delivered
 The guest device's statement that the confirmation was received.
 _Avoid_: Receipt, response, callback
 
+**Reconnection**:
+The guest device's statement that it is back online. It makes its guest's pending deliveries due right away.
+_Avoid_: Ping, heartbeat, check-in
+
 **Pending**:
 Said of a delivery that has not been acknowledged yet.
 _Avoid_: Sent, in progress, failed

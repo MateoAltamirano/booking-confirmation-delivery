@@ -7,8 +7,7 @@ type Mode = (typeof MODES)[number];
 
 export type GuestDevicesOptions = Readonly<{
   inboxFile: string;
-  /** Where the server accepts acknowledgements. */
-  acknowledgementsUrl: string;
+  serverUrl: string;
   print: (line: string) => void;
 }>;
 
@@ -16,7 +15,7 @@ export type GuestDevicesOptions = Readonly<{
  * Simulates the devices of all guests, which can be switched between working, being offline and losing
  * their acknowledgements. A real device would be an app on the guest's phone.
  */
-export async function createGuestDevices({ inboxFile, acknowledgementsUrl, print }: GuestDevicesOptions): Promise<FastifyInstance> {
+export async function createGuestDevices({ inboxFile, serverUrl, print }: GuestDevicesOptions): Promise<FastifyInstance> {
   const inbox = await Inbox.open(inboxFile);
   const modes = new Map<string, Mode>();
   const modeOf = (guest: string) => modes.get(guest) ?? 'online'; // guests are in lower case, as the server sends them
@@ -35,17 +34,17 @@ export async function createGuestDevices({ inboxFile, acknowledgementsUrl, print
     print(isNew ? `${guest} sees: your code for ${reservationId} is ${confirmationCode}` : `${guest}: repeat dropped`);
 
     if (modeOf(guest) === 'losing-acknowledgements') print(`${guest}: acknowledgement lost`);
-    else void acknowledge(deliveryId);
+    else void tellServer('/acknowledgements', { deliveryId });
     return reply.code(202).send();
   });
 
-  /** If this fails, the server tries again and we acknowledge the repeat. */
-  async function acknowledge(deliveryId: string): Promise<void> {
-    await fetch(acknowledgementsUrl, {
+  /** Nothing is lost if this fails, because the server tries again until it gets an acknowledgement. */
+  async function tellServer(path: string, message: object): Promise<void> {
+    await fetch(new URL(path, serverUrl), {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ deliveryId }),
-    }).catch((error) => print(`acknowledgement failed: ${error}`));
+      body: JSON.stringify(message),
+    }).catch((error) => print(`could not reach the server: ${error}`));
   }
 
   app.put<{ Params: { guest: string }; Body: { mode: Mode } }>(
@@ -53,9 +52,11 @@ export async function createGuestDevices({ inboxFile, acknowledgementsUrl, print
     { schema: { body: { type: 'object', required: ['mode'], properties: { mode: { enum: MODES } } } } },
     async (request) => {
       const guest = request.params.guest.toLowerCase();
-      modes.set(guest, request.body.mode);
-      print(`${guest} is now ${request.body.mode}`);
-      return { mode: request.body.mode };
+      const { mode } = request.body;
+      modes.set(guest, mode);
+      print(`${guest} is now ${mode}`);
+      if (mode !== 'offline') void tellServer('/reconnections', { guest });
+      return { mode };
     },
   );
 

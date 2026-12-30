@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { DurableFile } from '../shared/durable-file.ts';
 import { drawUnusedCode } from './confirmation-code.ts';
+import { type RetryTimings, shortestWait, waitAfterAttempt } from './retry-wait.ts';
 
 export type Booking = Readonly<{
   confirmationCode: string;
@@ -10,6 +11,7 @@ export type Booking = Readonly<{
   /** Random and secret: knowing it is what allows a device to acknowledge this delivery. */
   deliveryId: string;
   attempts: number;
+  lastAttemptAt: number | null;
   nextAttemptAt: number;
   deliveredAt: number | null;
 }>;
@@ -27,6 +29,7 @@ export function isOverdue(booking: Booking, now: number, overdueAfterMs: number)
 type BookingsByCode = Readonly<Record<string, Booking>>;
 
 export type BookingsOptions = Readonly<{
+  timings: RetryTimings;
   now?: () => number;
   /** Lets tests use so few codes that bookings compete for them. */
   codeAlphabet?: string | undefined;
@@ -46,16 +49,18 @@ export type BookResult =
  */
 export class Bookings {
   readonly #file: DurableFile<BookingsByCode>;
+  readonly #timings: RetryTimings;
   readonly #now: () => number;
   readonly #codeAlphabet: string | undefined;
 
-  private constructor(file: DurableFile<BookingsByCode>, { now = Date.now, codeAlphabet }: BookingsOptions) {
+  private constructor(file: DurableFile<BookingsByCode>, { timings, now = Date.now, codeAlphabet }: BookingsOptions) {
     this.#file = file;
+    this.#timings = timings;
     this.#now = now;
     this.#codeAlphabet = codeAlphabet;
   }
 
-  static async open(path: string, options: BookingsOptions = {}): Promise<Bookings> {
+  static async open(path: string, options: BookingsOptions): Promise<Bookings> {
     return new Bookings(await DurableFile.open<BookingsByCode>(path, {}), options);
   }
 
@@ -82,6 +87,7 @@ export class Bookings {
         createdAt: now,
         deliveryId: randomUUID(),
         attempts: 0,
+        lastAttemptAt: null,
         nextAttemptAt: now,
         deliveredAt: null,
       };
@@ -97,7 +103,7 @@ export class Bookings {
    *
    * Deliveries with the fewest attempts go first, so devices that never answer cannot hold up new bookings.
    */
-  startDueAttempts(limit: number, waitAfterAttempt: (attempt: number) => number): Promise<Booking[]> {
+  startDueAttempts(limit: number): Promise<Booking[]> {
     return this.#file.update((bookings) => {
       const now = this.#now();
       const started = Object.values(bookings)
@@ -106,12 +112,28 @@ export class Bookings {
         .slice(0, limit)
         .map((booking) => {
           const attempts = booking.attempts + 1;
-          return { ...booking, attempts, nextAttemptAt: now + waitAfterAttempt(attempts) };
+          const nextAttemptAt = now + waitAfterAttempt(attempts, this.#timings);
+          return { ...booking, attempts, lastAttemptAt: now, nextAttemptAt };
         });
-      if (started.length === 0) return { value: bookings, result: [] };
+      return { value: withChanges(bookings, started), result: started };
+    });
+  }
 
-      const changed = Object.fromEntries(started.map((booking) => [booking.confirmationCode, booking]));
-      return { value: { ...bookings, ...changed }, result: started };
+  /**
+   * Makes the pending deliveries to a guest due now, because their device says it is back online.
+   *
+   * Anyone can claim that. So it only ever brings an attempt forward, and never closer to the last one than the
+   * shortest wait. However often it is repeated, it cannot flood a device or overlap with an attempt in progress.
+   */
+  bringAttemptsForward(contact: string): Promise<void> {
+    return this.#file.update((bookings) => {
+      const now = this.#now();
+      const soonest = (booking: Booking) => Math.max(now, (booking.lastAttemptAt ?? 0) + shortestWait(this.#timings));
+      const sooner = Object.values(bookings)
+        .filter((booking) => booking.contact === contact && !isDelivered(booking))
+        .filter((booking) => soonest(booking) < booking.nextAttemptAt)
+        .map((booking) => ({ ...booking, nextAttemptAt: soonest(booking) }));
+      return { value: withChanges(bookings, sooner), result: undefined };
     });
   }
 
@@ -138,4 +160,10 @@ export class Bookings {
   async all(): Promise<Booking[]> {
     return Object.values(await this.#file.read());
   }
+}
+
+/** Returns the very same bookings if none changed, so that nothing has to be saved. */
+function withChanges(bookings: BookingsByCode, changed: Booking[]): BookingsByCode {
+  if (changed.length === 0) return bookings;
+  return { ...bookings, ...Object.fromEntries(changed.map((booking) => [booking.confirmationCode, booking])) };
 }

@@ -2,7 +2,6 @@ import { setTimeout as sleep } from 'node:timers/promises';
 import type { FastifyBaseLogger } from 'fastify';
 import type { Booking, Bookings } from './bookings.ts';
 import type { Channel } from './channel.ts';
-import { type RetryTimings, waitAfterAttempt } from './retry-wait.ts';
 
 const POLL_INTERVAL_MS = 250;
 const MAX_ATTEMPTS_AT_ONCE = 100;
@@ -10,7 +9,6 @@ const MAX_ATTEMPTS_AT_ONCE = 100;
 export type DispatcherOptions = Readonly<{
   bookings: Bookings;
   channel: Channel;
-  timings: RetryTimings;
   log: FastifyBaseLogger;
 }>;
 
@@ -54,10 +52,7 @@ export class Dispatcher {
   }
 
   async #startDueAttempts(): Promise<void> {
-    const { bookings, timings } = this.#options;
-    const due = await bookings.startDueAttempts(MAX_ATTEMPTS_AT_ONCE - this.#inProgress.size, (attempt) =>
-      waitAfterAttempt(attempt, timings),
-    );
+    const due = await this.#options.bookings.startDueAttempts(MAX_ATTEMPTS_AT_ONCE - this.#inProgress.size);
     for (const booking of due) {
       const attempt = this.#attempt(booking).finally(() => this.#inProgress.delete(attempt));
       this.#inProgress.add(attempt);

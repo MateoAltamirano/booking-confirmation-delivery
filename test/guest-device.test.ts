@@ -4,6 +4,7 @@ import { rm } from 'node:fs/promises';
 import { createServer } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { join } from 'node:path';
+import { json } from 'node:stream/consumers';
 import { describe, test, type TestContext } from 'node:test';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { createGuestDevices } from '../src/guest-device/app.ts';
@@ -19,8 +20,11 @@ const confirmation = {
 
 async function startDevices(t: TestContext) {
   const acknowledgements: string[] = [];
-  const server = createServer((request, response) => {
-    acknowledgements.push(request.url!);
+  const reconnections: string[] = [];
+  const server = createServer(async (request, response) => {
+    const { deliveryId, guest } = (await json(request)) as { deliveryId: string; guest: string };
+    if (request.url === '/acknowledgements') acknowledgements.push(deliveryId);
+    if (request.url === '/reconnections') reconnections.push(guest);
     response.writeHead(204).end();
   }).listen(0, '127.0.0.1');
   await once(server, 'listening');
@@ -29,11 +33,12 @@ async function startDevices(t: TestContext) {
   const directory = join(await temporaryDirectory(t), 'device');
   const app = await createGuestDevices({
     inboxFile: join(directory, 'inbox.json'),
-    acknowledgementsUrl: `http://127.0.0.1:${(server.address() as AddressInfo).port}/acknowledgements`,
+    serverUrl: `http://127.0.0.1:${(server.address() as AddressInfo).port}`,
     print: () => {},
   });
   t.after(() => app.close());
-  return { app, directory, acknowledgements };
+  const setMode = (guest: string, mode: string) => app.inject({ method: 'PUT', url: `/devices/${guest}`, payload: { mode } });
+  return { app, directory, server, acknowledgements, reconnections, setMode };
 }
 
 describe('simulated guest device', () => {
@@ -60,13 +65,36 @@ describe('simulated guest device', () => {
   });
 
   test('can lose its acknowledgements, however the address is written', async (t) => {
-    const { app, acknowledgements } = await startDevices(t);
-    await app.inject({ method: 'PUT', url: '/devices/Ana@Example.com', payload: { mode: 'losing-acknowledgements' } });
+    const { app, acknowledgements, setMode } = await startDevices(t);
+    await setMode('Ana@Example.com', 'losing-acknowledgements');
 
     await app.inject({ method: 'POST', url: '/confirmations', payload: confirmation });
     await sleep(100);
 
     assert.deepEqual(acknowledgements, []);
     assert.equal((await app.inject({ method: 'GET', url: '/devices/ANA@example.com' })).json().received.length, 1);
+  });
+
+  test('tells the server when it is back online', async (t) => {
+    const { reconnections, setMode } = await startDevices(t);
+
+    await setMode('ana@example.com', 'offline');
+    await sleep(100);
+    assert.deepEqual(reconnections, []);
+
+    await setMode('ana@example.com', 'online');
+    await eventually('the report arrives', () => reconnections.length > 0);
+    assert.deepEqual(reconnections, ['ana@example.com']);
+  });
+
+  test('carries on when the server cannot be reached', async (t) => {
+    const { app, server, setMode } = await startDevices(t);
+    server.close();
+
+    await setMode('ana@example.com', 'online');
+    const reply = await app.inject({ method: 'POST', url: '/confirmations', payload: confirmation });
+    await sleep(100); // an error that nobody handles would fail this test
+
+    assert.equal(reply.statusCode, 202);
   });
 });

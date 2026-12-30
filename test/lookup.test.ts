@@ -55,6 +55,8 @@ describe('looking up a booking', () => {
     await system.get(`/${confirmationCode}/details`);
     await system.post('/bookings', { reservationId: 'R123', guest: 'ana@example.com', extra: confirmationCode });
     await system.post('/bookings', { reservationId: 'R 9', guest: 'ana@example.com' });
+    await system.reconnect('ana@example.com');
+    await system.post('/reconnections', { device: 'ana@example.com' });
     for (let i = 0; i < 5; i++) await system.get(`/${confirmationCode}`); // the last ones hit the limit
 
     const logs = system.logs.join('').toLowerCase();

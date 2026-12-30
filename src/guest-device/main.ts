@@ -3,12 +3,12 @@ import { createGuestDevices } from './app.ts';
 const {
   PORT = '4000',
   INBOX_FILE = 'data/guest-devices.json',
-  ACKNOWLEDGEMENTS_URL = 'http://localhost:3000/acknowledgements',
+  SERVER_URL = 'http://localhost:3000',
 } = process.env;
 
 const app = await createGuestDevices({
   inboxFile: INBOX_FILE,
-  acknowledgementsUrl: ACKNOWLEDGEMENTS_URL,
+  serverUrl: SERVER_URL,
   print: console.log,
 });
 const address = await app.listen({ host: 'localhost', port: Number(PORT) });
