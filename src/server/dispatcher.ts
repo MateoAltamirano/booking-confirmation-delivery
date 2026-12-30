@@ -71,7 +71,13 @@ export class Dispatcher {
       await channel.push({ deliveryId, confirmationCode, reservationId, guest: contact });
       log.info({ reservationId, attempt: attempts }, 'confirmation pushed, waiting for the acknowledgement');
     } catch (error) {
-      log.info({ reservationId, attempt: attempts, reason: String(error) }, 'guest device not reached, will try again');
+      log.info({ reservationId, attempt: attempts, reason: reasonOf(error) }, 'guest device not reached, will try again');
     }
   }
+}
+
+/** `fetch` hides the useful part, such as ECONNREFUSED, in the cause. */
+function reasonOf(error: unknown): string {
+  const { message, cause } = error as Error & { cause?: { code?: string } };
+  return cause?.code ?? message;
 }
