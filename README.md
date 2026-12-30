@@ -131,7 +131,7 @@ To check the tests themselves, Claude broke the code on purpose in 51 different 
 
 ## TIME SPENT
 
-**2 h 45 min** on 30 December 2026, counted from 11:42 without subtracting pauses.
+**3 h 10 min** on 30 December 2026, counted from 11:42 without subtracting pauses.
 
 | Work | Time |
 | --- | --- |
@@ -141,3 +141,4 @@ To check the tests themselves, Claude broke the code on purpose in 51 different 
 | Fixes and README | 21 min |
 | Last checks and publishing | 31 min |
 | Extra: a device reports that it is back online | 19 min |
+| Publishing the extra, including the wait before it | 25 min |
