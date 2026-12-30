@@ -14,6 +14,15 @@ export type Booking = Readonly<{
   deliveredAt: number | null;
 }>;
 
+export function isDelivered(booking: Booking): boolean {
+  return booking.deliveredAt !== null;
+}
+
+/** Still not acknowledged after so long that a person should step in. */
+export function isOverdue(booking: Booking, now: number, overdueAfterMs: number): boolean {
+  return !isDelivered(booking) && now - booking.createdAt >= overdueAfterMs;
+}
+
 /** Keyed by confirmation code, so two bookings cannot share one. */
 type BookingsByCode = Readonly<Record<string, Booking>>;
 
@@ -80,7 +89,7 @@ export class Bookings {
   startDueAttempts(now: number, limit: number, waitAfterAttempt: (attempt: number) => number): Promise<Booking[]> {
     return this.#file.update((bookings) => {
       const started = Object.values(bookings)
-        .filter((booking) => booking.deliveredAt === null && booking.nextAttemptAt <= now)
+        .filter((booking) => !isDelivered(booking) && booking.nextAttemptAt <= now)
         .sort((a, b) => a.nextAttemptAt - b.nextAttemptAt)
         .slice(0, limit)
         .map((booking) => {
@@ -98,7 +107,8 @@ export class Bookings {
   acknowledge(deliveryId: string, now: number): Promise<boolean> {
     return this.#file.update((bookings) => {
       const booking = Object.values(bookings).find((candidate) => candidate.deliveryId === deliveryId);
-      if (!booking || booking.deliveredAt !== null) return { value: bookings, result: booking !== undefined };
+      if (!booking) return { value: bookings, result: false };
+      if (isDelivered(booking)) return { value: bookings, result: true };
 
       const delivered = { ...booking, deliveredAt: now };
       return { value: { ...bookings, [booking.confirmationCode]: delivered }, result: true };

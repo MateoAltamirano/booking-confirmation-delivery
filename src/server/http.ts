@@ -1,7 +1,7 @@
 import { STATUS_CODES } from 'node:http';
 import rateLimit from '@fastify/rate-limit';
 import Fastify, { type FastifyInstance, type FastifyReply, type FastifyRequest } from 'fastify';
-import type { Booking, Bookings } from './bookings.ts';
+import { type Booking, type Bookings, isDelivered, isOverdue } from './bookings.ts';
 import { normalizeCode } from './confirmation-code.ts';
 import { maskContact } from './contact.ts';
 
@@ -10,6 +10,7 @@ export type LogDestination = Readonly<{ write(line: string): void }>;
 export type HttpOptions = Readonly<{
   bookings: Bookings;
   now: () => number;
+  overdueAfterMs: number;
   lookupsPerMinute: number;
   logTo?: LogDestination | undefined;
 }>;
@@ -29,19 +30,19 @@ const acknowledgement = {
   properties: { deliveryId: { type: 'string' } },
 };
 
-/**
- * Translates between HTTP and the bookings. It holds no rules about codes or delivery.
- *
- * Codes are looked up at the top level (`GET /a2b34`), so no other top-level route may be five letters or digits.
- * A route such as `/stats` would hide the booking whose code is "stats".
- */
+/** Translates between HTTP and the bookings. It holds no rules about delivery. */
 export async function createHttpInterface(options: HttpOptions): Promise<FastifyInstance> {
-  const { bookings, now, lookupsPerMinute, logTo } = options;
+  const { bookings, now, overdueAfterMs, lookupsPerMinute, logTo } = options;
   const app = Fastify({
     logger: logTo ? { stream: logTo, serializers: { req: withoutUrl } } : false,
     ajv: { customOptions: { coerceTypes: false } }, // 123 is not "123"
   });
   await app.register(rateLimit, { global: false });
+
+  // Codes are looked up at the top level (`GET /a2b34`), so a route such as `/stats` would hide a booking.
+  app.addHook('onRoute', ({ url }) => {
+    if (normalizeCode(url.slice(1))) throw new Error(`The route ${url} would hide the booking with that code.`);
+  });
 
   app.post<{ Body: { reservationId: string; guest: string } }>(
     '/bookings',
@@ -78,13 +79,37 @@ export async function createHttpInterface(options: HttpOptions): Promise<Fastify
       const code = normalizeCode(request.params.code);
       const booking = code && (await bookings.findByCode(code));
       if (!booking) return fail(reply, 404, 'No booking has this confirmation code.');
-      return {
-        ...status(booking),
-        guest: maskContact(booking.contact),
-        createdAt: new Date(booking.createdAt).toISOString(),
-      };
+      return details(booking);
     },
   );
+
+  // For support staff: did the guest get it? Deliberately without the code.
+  app.get<{ Params: { reservationId: string } }>('/bookings/:reservationId', async (request, reply) => {
+    const booking = await bookings.findByReservation(request.params.reservationId);
+    if (!booking) return fail(reply, 404, 'This reservation has not been booked.');
+    return {
+      ...details(booking),
+      overdue: isOverdue(booking, now(), overdueAfterMs),
+      attempts: booking.attempts,
+      nextAttemptAt: isDelivered(booking) ? null : toIso(booking.nextAttemptAt),
+      deliveredAt: booking.deliveredAt === null ? null : toIso(booking.deliveredAt),
+    };
+  });
+
+  app.get('/metrics', async (_request, reply) => {
+    const all = await bookings.all();
+    const delivered = all.filter(isDelivered).length;
+    const overdue = all.filter((booking) => isOverdue(booking, now(), overdueAfterMs)).length;
+    return reply
+      .type('text/plain; version=0.0.4')
+      .send(
+        gauge('confirmations_pending', 'Not acknowledged yet, including overdue ones.', all.length - delivered) +
+          gauge('confirmations_overdue', 'Pending for so long that a person should step in.', overdue) +
+          gauge('confirmations_delivered', 'Acknowledged by the guest device.', delivered),
+      );
+  });
+
+  app.get('/healthz', async () => ({ status: 'ok' }));
 
   // Fastify's own handler would log the URL, which can contain a code.
   app.setNotFoundHandler((_request, reply) => fail(reply, 404, 'There is nothing at this address.'));
@@ -108,8 +133,21 @@ function withoutUrl(request: FastifyRequest) {
 function status(booking: Booking) {
   return {
     reservationId: booking.reservationId,
-    deliveryStatus: booking.deliveredAt === null ? 'pending' : 'delivered',
+    deliveryStatus: isDelivered(booking) ? 'delivered' : 'pending',
   };
+}
+
+function details(booking: Booking) {
+  return { ...status(booking), guest: maskContact(booking.contact), createdAt: toIso(booking.createdAt) };
+}
+
+function toIso(time: number): string {
+  return new Date(time).toISOString();
+}
+
+/** One number in the text format that Prometheus reads. */
+function gauge(name: string, help: string, value: number): string {
+  return `# HELP ${name} ${help}\n# TYPE ${name} gauge\n${name} ${value}\n`;
 }
 
 function fail(reply: FastifyReply, statusCode: number, message: string): FastifyReply {

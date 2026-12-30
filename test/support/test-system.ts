@@ -30,7 +30,7 @@ export class TestSystem {
     const devices = new TestGuestDevices(await Inbox.open(join(directory, 'inbox.json')));
     const system = new TestSystem(directory, devices, options);
     await system.restart();
-    t.after(() => system.#server.app.close());
+    t.after(() => system.shutDown());
     return system;
   }
 
@@ -53,8 +53,17 @@ export class TestSystem {
     this.#server = await createServer(this.#options);
   }
 
+  /** Stops the server the way a deployment does. */
+  shutDown(): Promise<void> {
+    return this.#server.app.close();
+  }
+
   get dispatcher() {
     return this.#server.dispatcher;
+  }
+
+  addRoute(url: string): void {
+    this.#server.app.get(url, () => '');
   }
 
   /** Lets time pass, then makes the attempts that have become due. */
