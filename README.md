@@ -128,11 +128,12 @@ To check the tests themselves, Claude broke the code on purpose in 36 different 
 
 ## TIME SPENT
 
-**1 h 55 min** on 30 December 2026, counted from 11:42 without subtracting pauses.
+**2 h 10 min** on 30 December 2026, counted from 11:42 without subtracting pauses.
 
 | Work | Time |
 | --- | --- |
 | Design decisions and spec | 50 min |
 | First complete version, with tests and demo | 11 min |
 | Checks and independent AI review | 33 min |
-| Fixes, README and final checks | 21 min |
+| Fixes and README | 21 min |
+| Last checks and publishing | 15 min |
