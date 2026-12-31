@@ -1,0 +1,406 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Arrival list demo</title>
+<meta name="description" content="The front desk ticks which keys and parking passes are really there. At 6 PM, everything still open goes to a person.">
+<meta property="og:title" content="Arrival list demo">
+<meta property="og:description" content="The front desk ticks which keys and parking passes are really there. At 6 PM, everything still open goes to a person.">
+<meta name="robots" content="noindex">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%230b57c2'/%3E%3Cpath d='M12 26V8h5.5a5 5 0 0 1 0 10H12' fill='none' stroke='%23fff' stroke-width='4'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600;700&display=swap">
+<style>
+:root {
+  color-scheme: light dark;
+  --ground: light-dark(#0b57c2, #0a2348);
+  --on-ground: #fff;
+  --on-ground-soft: light-dark(#dce8fc, #b9cdf0);
+  --panel: light-dark(#fff, #121d30);
+  --ink: light-dark(#14223a, #ebf1fb);
+  --soft: light-dark(#51607a, #a9b8d0);
+  --line: light-dark(#d5deea, #2d3d59);
+  --tint: light-dark(#e6effc, #1c3054);
+  --act: light-dark(#0b57c2, #8ab6ff);
+  --on-act: light-dark(#fff, #0a1b36);
+  --bad: light-dark(#c4310f, #ff9279);
+  --bad-tint: light-dark(#fdebe5, #43231d);
+  --frame: light-dark(#0a1a34, #050b16);
+}
+
+* { box-sizing: border-box; min-width: 0; margin: 0 }
+html { background: var(--ground) }
+body { max-width: 1340px; margin-inline: auto; padding: 22px max(16px, 3vw); color: var(--ink); font: 16px/1.4 Barlow, system-ui, sans-serif }
+h1, h2, h3 { line-height: 1.1; font-weight: 700; text-wrap: balance }
+ul, ol { list-style: none; padding: 0 }
+
+button { font: 600 16px/1.2 Barlow, system-ui, sans-serif; min-height: 44px; padding: 8px 16px; border: 2px solid var(--act); border-radius: 8px; background: transparent; color: var(--act); cursor: pointer }
+button:hover { background: var(--tint) }
+:focus-visible { outline: 3px solid var(--act); outline-offset: 2px }
+
+/* The top: what this is, and the clock */
+.top { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: end; gap: 0 40px; color: var(--on-ground) }
+h1 { font-size: 38px }
+header p { margin-top: 6px; font-size: 17px; max-width: 60ch }
+.clock div { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px }
+.clock div p { margin-inline-end: 12px }
+.clock strong { display: block; font-size: 30px; line-height: 1; font-variant-numeric: tabular-nums }
+.clock span { color: var(--on-ground-soft) }
+#hint { width: 0; min-width: 100%; margin-top: 8px; font-size: 17px; font-weight: 600; text-wrap: balance }
+.clock button { border-color: var(--on-ground); color: var(--on-ground) }
+.clock button:hover { background: rgb(255 255 255 / .16) }
+.clock #skip { background: var(--on-ground); color: light-dark(#0b57c2, #0a2348) }
+.clock #skip:hover { background: #dce8fc }
+.clock :focus-visible { outline-color: var(--on-ground) }
+
+/* The three screens */
+main { display: grid; grid-template-columns: minmax(0, 1.25fr) 326px minmax(0, 1fr); gap: 32px; margin-top: 22px }
+section { display: flex; flex-direction: column }
+section > h2 { font-size: 19px; color: var(--on-ground) }
+section > h2 + p { color: var(--on-ground-soft); margin: 2px 0 10px }
+.panel { flex: 1; display: flex; flex-direction: column; background: var(--panel); border-radius: 14px; padding: 20px 22px }
+.panel h3 { font-size: 22px }
+.panel h3 + p { color: var(--soft); margin-top: 4px }
+
+/* Front desk */
+.guest { border-top: 1px solid var(--line); margin-top: 14px; padding-top: 12px }
+.guest > p { display: flex; justify-content: space-between; gap: 12px }
+.guest > p b { font-size: 18px; font-weight: 600 }
+.guest > p span { color: var(--soft) }
+.item { display: grid; grid-template-columns: 26px minmax(0, 1fr) auto; align-items: center; gap: 2px 10px; margin-top: 6px }
+.item small { grid-column: 2 / -1; font-size: 14px; color: var(--soft) }
+.item small:empty { display: none }
+.item.bad small { color: var(--bad) }
+.pair { display: flex }
+.pair button { border-color: var(--line); color: var(--ink); padding-inline: 14px }
+.pair button:first-child { border-radius: 8px 0 0 8px; border-inline-end: 0 }
+.pair button:last-child { border-radius: 0 8px 8px 0 }
+.pair button:focus-visible { position: relative; z-index: 1 }
+.pair [data-do=here][aria-pressed=true] { background: var(--act); border-color: var(--act); color: var(--on-act) }
+.pair [data-do=missing][aria-pressed=true] { background: var(--bad-tint); box-shadow: inset 0 0 0 2px var(--bad); border-color: var(--bad); color: var(--bad) }
+#left { background: var(--tint); border-radius: 8px; margin-top: auto; padding: 10px 14px }
+#guests { padding-bottom: 16px }
+.sign { display: grid; place-items: center; width: 26px; height: 26px; border-radius: 5px; background: #0b57c2; color: #fff; font: 700 18px/1 Barlow, system-ui, sans-serif }
+.key { width: 26px; height: 26px; fill: none; stroke: var(--soft); stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round }
+
+/* Ana's phone */
+.phone { flex: 1; background: var(--panel); border: 9px solid var(--frame); border-radius: 46px; padding: 12px 18px 20px; box-shadow: 0 0 0 1px light-dark(#0a1a34, #52658a) }
+.bar { position: relative; display: flex; justify-content: space-between; align-items: center; height: 26px; padding-inline: 12px; font-weight: 600; font-size: 15px }
+.bar::before { content: ""; position: absolute; left: 50%; top: 2px; width: 84px; height: 22px; margin-left: -42px; border-radius: 12px; background: var(--frame) }
+.bar svg { width: 24px; height: 12px }
+.phone h3 { font-size: 23px; margin-top: 16px }
+.phone h3 + p { color: var(--soft); margin-top: 4px }
+.state { display: grid; grid-template-columns: 26px minmax(0, 1fr); align-items: center; gap: 0 10px; margin-top: 10px; padding: 9px 11px; border-radius: 10px; border: 2px dashed var(--line) }
+.state b { font-weight: 600 }
+.state small { grid-column: 2; font-size: 14px; line-height: 1.35; color: var(--soft) }
+.state.here { border: 2px solid var(--act); background: var(--tint) }
+.way { display: block; width: 100%; margin-top: 14px; border-radius: 10px }
+.way text { font: 600 13px Barlow, system-ui, sans-serif; fill: var(--ink); text-anchor: middle }
+.way circle + text { fill: #fff; font-size: 14px }
+.steps li { display: grid; grid-template-columns: 24px minmax(0, 1fr); gap: 8px; margin-top: 10px; line-height: 1.3; font-size: 15px }
+.steps i { display: grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; background: #0b57c2; color: #fff; font: 700 14px/1 Barlow, system-ui, sans-serif }
+
+/* Host team */
+.task { border: 2px solid var(--bad); border-radius: 10px; margin-top: 14px; padding: 12px 14px 14px }
+.task b { font-size: 18px; font-weight: 600 }
+.task p { color: var(--soft); font-size: 15px }
+.task .why { color: var(--bad); font-weight: 600; margin-top: 6px }
+.task button { width: 100%; margin-top: 10px; background: var(--act); color: var(--on-act) }
+.task button:hover { background: light-dark(#084599, #a9c9ff) }
+.task.coming { border: 2px dashed var(--line) }
+.task.here { border-color: var(--act); background: var(--tint) }
+.task.coming .why, .task.here .why { color: var(--act) }
+.rack { display: block; width: 100%; max-width: 300px; margin: 18px auto 0; fill: none; stroke: var(--act); stroke-width: 2.4; stroke-linecap: round }
+.rack rect { fill: var(--tint); stroke: none }
+.buildings { margin-top: auto; padding-top: 22px }
+.buildings h3 { font-size: 18px; border-top: 1px solid var(--line); padding-top: 14px }
+.buildings li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 12px; margin-top: 8px }
+.buildings li span { color: var(--soft); font-variant-numeric: tabular-nums }
+.buildings li div { grid-column: 1 / -1; height: 8px; border-radius: 4px; background: var(--tint) }
+.buildings li div::before { content: ""; display: block; width: var(--share); height: 100%; border-radius: 4px; background: var(--act) }
+#on-time { margin-top: 14px; font-weight: 600 }
+
+footer { margin-top: 18px; color: var(--on-ground-soft); font-size: 15px }
+.heard { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%) }
+
+.new { animation: new 1s ease-out }
+@keyframes new { from { box-shadow: 0 0 0 7px var(--act) } to { box-shadow: 0 0 0 0 transparent } }
+@media (prefers-reduced-motion: reduce) { .new { animation: none } }
+
+@media (max-width: 1120px) {
+  main { grid-template-columns: minmax(0, 1fr) 310px; gap: 26px 20px }
+  #team { grid-column: 1 / -1 }
+  .top { grid-template-columns: minmax(0, 1fr); row-gap: 14px }
+}
+@media (max-width: 680px) {
+  .top { display: contents }
+  header { color: var(--on-ground) }
+  .clock { position: sticky; top: 0; z-index: 2; margin: 10px -16px 0; padding: 8px 16px; background: var(--ground); color: var(--on-ground) }
+  .clock div p { display: flex; align-items: baseline; gap: 8px; width: 100%; margin: 0 }
+  .clock strong { font-size: 24px }
+  main { grid-template-columns: minmax(0, 1fr); margin-top: 12px }
+  .phone { flex: none; width: 100%; max-width: 330px; margin-inline: auto }
+}
+@media (max-width: 420px) {
+  .panel { padding: 16px }
+  .pair button { padding-inline: 11px }
+}
+</style>
+</head>
+<body>
+
+<div class="top">
+  <header>
+    <h1>Arrival list</h1>
+    <p>Keys and parking passes count as ready only when the front desk says so.</p>
+  </header>
+  <div class="clock">
+    <div>
+      <p><strong id="time"></strong><span id="date"></span></p>
+      <button type="button" id="skip"></button>
+      <button type="button" id="again">Start again</button>
+    </div>
+    <p id="hint"></p>
+  </div>
+</div>
+
+<main>
+  <section id="desk">
+    <h2>Front desk</h2>
+    <p>One link per day, and no login</p>
+    <div class="panel">
+      <h3 id="desk-title"></h3>
+      <p id="desk-note"></p>
+      <div id="guests"></div>
+      <p id="left"></p>
+    </div>
+  </section>
+
+  <section id="guest">
+    <h2>Ana's phone</h2>
+    <p>Shows only what the desk has confirmed</p>
+    <div class="phone">
+      <div class="bar" aria-hidden="true"><span id="phone-time"></span><svg viewBox="0 0 24 12"><rect x=".75" y=".75" width="19.5" height="10.5" rx="3" fill="none" stroke="currentColor" stroke-width="1.5"/><rect x="3" y="3" width="12" height="6" rx="1" fill="currentColor"/><path d="M22.5 4v4" stroke="currentColor" stroke-width="2"/></svg></div>
+      <h3 id="hello"></h3>
+      <p>Elm House, apartment 3104</p>
+      <div class="state" id="phone-keys"></div>
+      <div class="state" id="phone-pass"></div>
+      <svg class="way" viewBox="0 0 270 120" role="img" aria-label="The street side of Elm House. On the left is the main entrance, marked 1. On the right are two garage doors. The first one is for deliveries. The second one is yours, marked 2, with a card reader next to it.">
+        <rect width="270" height="96" fill="light-dark(#dbe7f7, #24385a)"/>
+        <path d="M10 0h20v8H10zM44 0h20v8H44zM78 0h20v8H78zM112 0h20v8h-20zM146 0h20v8h-20zM180 0h20v8h-20zM214 0h20v8h-20zM248 0h20v8h-20z" fill="light-dark(#f7fbff, #ffdf9a)"/>
+        <rect y="96" width="270" height="24" fill="light-dark(#aab9cd, #0c1728)"/>
+        <path d="M22 50h64l-7-12H29z" fill="#0b57c2"/>
+        <path d="M32 52h44v44H32zM54 52v44" fill="light-dark(#f7fbff, #ffdf9a)" stroke="#14223a" stroke-width="2.5"/>
+        <path d="M50 72v8M58 72v8" stroke="#14223a" stroke-width="2.5" stroke-linecap="round"/>
+        <path d="M110 42h62v54h-62z" fill="light-dark(#8fa3bf, #51678a)"/>
+        <path d="M110 55h62M110 68h62M110 81h62" stroke="light-dark(#dbe7f7, #24385a)" stroke-width="2"/>
+        <path d="M184 42h62v54h-62z" fill="#0b57c2"/>
+        <path d="M184 55h62M184 68h62M184 81h62" stroke="#7fb0ff" stroke-width="2"/>
+        <g fill="light-dark(#14223a, #dbe7f7)"><path d="M254.5 74h3v22h-3z"/><rect x="250" y="60" width="12" height="15" rx="2"/><circle cx="256" cy="67" r="2.5" fill="light-dark(#7fd0ff, #0b57c2)"/></g>
+        <text x="54" y="31">Main entrance</text><text x="141" y="34">Deliveries</text><text x="215" y="34">Your door</text>
+        <circle cx="54" cy="107" r="10.5" fill="#0b57c2"/><text x="54" y="111.8">1</text>
+        <circle cx="215" cy="107" r="10.5" fill="#0b57c2"/><text x="215" y="111.8">2</text>
+      </svg>
+      <ol class="steps">
+        <li><i aria-hidden="true">1</i><span>Stop at the main entrance. The front desk has an envelope for you.</span></li>
+        <li><i aria-hidden="true">2</i><span>Drive to the door on the far right and hold your pass to the reader.</span></li>
+      </ol>
+    </div>
+  </section>
+
+  <section id="team">
+    <h2>Host team</h2>
+    <p>Sees only what needs a person</p>
+    <div class="panel">
+      <h3 id="team-title" tabindex="-1"></h3>
+      <p id="team-note"></p>
+      <ul id="tasks"></ul>
+      <div class="buildings">
+        <h3>Arrivals on Friday</h3>
+        <ul id="buildings"></ul>
+        <p id="on-time"></p>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer>A demo with made-up buildings and guests. Nothing is sent or saved.</footer>
+<p class="heard" id="heard" role="status"></p>
+
+<script type="module">
+// The rules. An item is "open" until the desk answers and "here" when the desk has it. It is with the
+// "team" when a person has to act, and "coming" when the team has sent a new one.
+// Only the desk can make it "here".
+const rules = {
+  here: (item, now) => ({ state: 'here', at: now, solved: item.state === 'team' || item.state === 'coming' }),
+  missing: () => ({ state: 'team', deskSaid: 'missing' }),
+  undo: (item, now) => (now.late ? { state: 'team' } : { state: 'open' }),
+  deadline: (item) => (item.state === 'open' ? { state: 'team' } : item),
+  sent: (item) => (item.state === 'team' ? { state: 'coming' } : item),
+};
+
+const times = [
+  { time: '3:00 PM', day: 'Thursday', date: 'January 7', late: false },
+  { time: '6:00 PM', day: 'Thursday', date: 'January 7', late: true },
+  { time: '11:00 AM', day: 'Friday', date: 'January 8', late: true },
+];
+const guests = [
+  { name: 'Daniel K.', apartment: 2207, arrives: '4:00 PM', items: { 'daniel-keys': '2 keys' } },
+  { name: 'Priya S.', apartment: 1809, arrives: '7:00 PM', items: { 'priya-keys': '3 keys', 'priya-pass': 'Parking pass, spot\u00a0114' } },
+  { name: 'Ana R.', apartment: 3104, arrives: '10:30 PM', items: { 'ana-keys': '2 keys', 'ana-pass': 'Parking pass, spot\u00a0201' } },
+];
+const labels = Object.assign({}, ...guests.map((guest) => guest.items));
+const otherBuildings = [{ name: 'Lake Court', here: 8, all: 8 }, { name: 'Mill House', here: 6, all: 6 }];
+
+const start = () => ({
+  step: 0,
+  onTime: null,
+  items: Object.fromEntries(Object.keys(labels).map((id) => [id, id.startsWith('ana') ? { state: 'open' } : { state: 'here', at: times[0] }])),
+});
+let demo = start();
+
+const $ = (id) => document.getElementById(id);
+const setText = (id, text) => { if ($(id).textContent !== text) $(id).textContent = text; };
+const isPass = (id) => id.endsWith('pass');
+const icon = (id) => (isPass(id)
+  ? '<span class="sign" aria-hidden="true">P</span>'
+  : '<svg class="key" viewBox="0 0 26 26" aria-hidden="true"><circle cx="8.5" cy="13" r="5"/><path d="M13.5 13H24M20 13v4.5M16.5 13v3"/></svg>');
+// All keys on their hooks: what the team sees when nothing is missing.
+const rack = `<svg class="rack" viewBox="0 0 240 112" aria-hidden="true"><rect width="240" height="112" rx="10"/>${
+  Array.from({ length: 8 }, (_, i) => `<path transform="translate(${36 + (i % 4) * 56} ${14 + (i > 3 ? 50 : 0)})" d="M0 0v5M0 15v21M0 26h6M0 33h5M0 5a5 5 0 1 0 0 10a5 5 0 1 0 0-10"/>`).join('')}</svg>`;
+const inState = (...states) => Object.keys(demo.items).filter((id) => states.includes(demo.items[id].state));
+const apply = (rule, id) => { demo.items[id] = rules[rule](demo.items[id], times[demo.step]); };
+
+function drawClock(now) {
+  setText('time', now.time);
+  setText('date', `${now.day}, ${now.date}`);
+  setText('phone-time', now.time.split(' ')[0]);
+  const next = times[demo.step + 1];
+  $('skip').hidden = !next;
+  if (next) setText('skip', `Skip to ${next.day === now.day ? '' : `${next.day}, `}${next.time}`);
+}
+
+function drawHint(now) {
+  setText('hint', inState('team').length ? 'You are the host team now. Send what is missing.'
+    : inState('open').length === 2 ? "Try it: tap Here for Ana's keys, but not for her pass."
+    : inState('open').length ? 'Skip to 6:00 PM. What is still open goes to a person.'
+    : !inState('coming').length ? 'Everything is confirmed. Nobody has to call anyone.'
+    : now.day === 'Friday' ? 'It has arrived. Tap Here at the front desk.'
+    : 'Sent is not done. The new one arrives on Friday.');
+}
+
+function drawDesk(now) {
+  setText('desk-title', `Arrivals ${now.day === 'Friday' ? 'today' : 'tomorrow'}, January 8`);
+  setText('desk-note', now.late ? 'Elm House. You can still tick what comes in later.' : 'Elm House. Please check your desk by 6 PM today.');
+  for (const [id, { state, deskSaid }] of Object.entries(demo.items)) {
+    $(id).classList.toggle('bad', state === 'team');
+    $(id).querySelector('[data-do=here]').setAttribute('aria-pressed', state === 'here');
+    $(id).querySelector('[data-do=missing]').setAttribute('aria-pressed', deskSaid === 'missing');
+    $(id).querySelector('small').textContent = {
+      open: '',
+      here: '',
+      team: deskSaid === 'missing' ? 'The host team knows and is on it.' : 'Not confirmed by 6 PM. The host team is on it.',
+      coming: isPass(id) ? 'A new pass is on its way. Tap Here when you have it.' : 'New keys are on their way. Tap Here when you have them.',
+    }[state];
+  }
+  const open = inState('open').length;
+  setText('left', open ? `${open} still open. At 6 PM, ${open === 1 ? 'it goes' : 'they go'} to the host team.`
+    : inState('team', 'coming').length ? 'Nothing else to do. The host team is on the rest.'
+    : 'Everything is confirmed. Nobody has to call you.');
+}
+
+function drawPhone(now) {
+  const lines = {
+    'ana-keys': { box: 'phone-keys', wait: '2 keys', here: '2 keys at the front desk', open: "We'll text you when they are at the desk.", team: "Our team is on it. We'll text you when they are at the desk.", detail: '' },
+    'ana-pass': { box: 'phone-pass', wait: 'Parking paid, spot\u00a0201', here: 'Parking pass at the desk', open: "We'll text you when your pass is at the desk.", team: "Our team is getting your pass. We'll text you when it is at the desk.", detail: 'Spot 201 on level 2. ' },
+  };
+  for (const [id, line] of Object.entries(lines)) {
+    const { state, at } = demo.items[id];
+    const isHere = state === 'here';
+    const small = isHere ? `${line.detail}Confirmed ${at.day}, ${at.time}` : state === 'open' ? line.open : line.team;
+    const html = `${icon(id)}<b>${isHere ? line.here : line.wait}</b><small>${small}</small>`;
+    const box = $(line.box);
+    if (box.dataset.shown === html) continue;
+    box.className = `state${isHere ? ' here' : ''}`;
+    box.innerHTML = html;
+    // What changed lights up for a moment, but not when the page opens.
+    if (box.dataset.shown) { void box.offsetWidth; box.classList.add('new'); }
+    box.dataset.shown = html;
+  }
+  const isReady = Object.keys(lines).every((id) => demo.items[id].state === 'here');
+  setText('hello', isReady ? 'Everything is ready, Ana' : `See you ${now.day === 'Friday' ? 'today' : 'tomorrow'}, Ana`);
+}
+
+function drawTeam() {
+  const waiting = inState('team');
+  setText('team-title', ['Nothing needs you', '1 thing needs you'][waiting.length] ?? `${waiting.length} things need you`);
+  setText('team-note', ["Here you see what a desk doesn't have, or hasn't confirmed by 6 PM.", 'It stays here until the desk confirms it.'][inState('team', 'coming').length] ?? 'They stay here until the desk confirms them.');
+  const solved = inState('here').filter((id) => demo.items[id].solved);
+  const tasks = [...waiting, ...inState('coming'), ...solved].map((id) => {
+    const { state, deskSaid, at } = demo.items[id];
+    const guest = guests.find(({ items }) => id in items);
+    const text = {
+      team: deskSaid ? "The desk says it isn't there." : 'The desk has not confirmed it.',
+      coming: 'On its way. The desk still has to confirm it.',
+      here: `Solved. Confirmed ${at?.day}, ${at?.time}.`,
+    }[state];
+    return `<li class="task ${state}"><b>${labels[id]}</b><p>${guest.name}, Elm House, apartment ${guest.apartment}. Arrives on Friday at ${guest.arrives}.</p><p class="why">${text}</p>
+      ${state === 'team' ? `<p>Front desk: (312) 555-0142</p><button type="button" data-send="${id}">${isPass(id) ? 'A new pass is on its way' : 'New keys are on their way'}</button>` : ''}</li>`;
+  }).join('');
+  $('tasks').innerHTML = tasks || `<li>${rack}</li>`;
+
+  const buildings = [{ name: 'Elm House', here: inState('here').length, all: Object.keys(labels).length }, ...otherBuildings];
+  const sum = (key) => buildings.reduce((total, building) => total + building[key], 0);
+  $('buildings').innerHTML = buildings.map(({ name, here, all }) => `<li>${name}<span>${here} of ${all} confirmed</span><div style="--share:${(here / all) * 100}%"></div></li>`).join('');
+  setText('on-time', demo.onTime === null ? `${sum('here')} of ${sum('all')} confirmed so far` : `${demo.onTime} of ${sum('all')} were confirmed by 6 PM`);
+}
+
+function draw(heard) {
+  const now = times[demo.step];
+  drawClock(now);
+  drawHint(now);
+  drawDesk(now);
+  drawPhone(now);
+  drawTeam();
+  setText('heard', heard ?? `It is ${now.day}, ${now.time}. Host team: ${$('team-title').textContent}.`);
+}
+
+$('guests').innerHTML = guests.map(({ name, apartment, arrives, items }) => `<div class="guest"><p><b>${name}</b><span>Apartment ${apartment}, ${arrives}</span></p>
+  ${Object.keys(items).map((id) => `<div class="item" id="${id}">${icon(id)}<span>${labels[id]}</span>
+    <div class="pair" role="group" aria-label="${labels[id]} for ${name}"><button type="button" data-do="missing">Not here</button><button type="button" data-do="here">Here</button></div><small></small></div>`).join('')}</div>`).join('');
+
+$('guests').addEventListener('click', ({ target }) => {
+  const button = target.closest('[data-do]');
+  if (!button) return;
+  const { id } = button.closest('.item');
+  const rule = button.getAttribute('aria-pressed') === 'true' ? 'undo' : button.dataset.do;
+  apply(rule, id);
+  draw(`${labels[id]}: ${{ here: 'confirmed', missing: 'not there, the host team knows', undo: 'taken back' }[rule]}.`);
+});
+
+$('tasks').addEventListener('click', ({ target }) => {
+  const button = target.closest('[data-send]');
+  if (!button) return;
+  apply('sent', button.dataset.send);
+  draw('Sent. The desk still has to confirm it.');
+  $('team-title').focus();
+});
+
+$('skip').addEventListener('click', () => {
+  demo.step += 1;
+  if (demo.step === 1) {
+    demo.onTime = inState('here').length + otherBuildings.reduce((total, { here }) => total + here, 0);
+    for (const id of Object.keys(demo.items)) apply('deadline', id);
+  }
+  draw();
+  if ($('skip').hidden) $('again').focus();
+});
+
+$('again').addEventListener('click', () => { demo = start(); draw(); });
+
+draw();
+</script>
+</body>
+</html>
