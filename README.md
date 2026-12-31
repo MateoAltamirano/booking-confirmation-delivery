@@ -179,7 +179,7 @@ To check the tests themselves, Claude broke the code on purpose: in 51 ways for 
 | Extra: a device reports that it is back online | 19 min |
 | Publishing the extra, including the wait before it | 30 min |
 
-**Contact change: 1 h 43 min** that evening, counted from 21:19 in the same way.
+**Contact change: 2 h 19 min** that evening, counted from 21:19 in the same way.
 
 | Work | Time |
 | --- | --- |
@@ -188,3 +188,4 @@ To check the tests themselves, Claude broke the code on purpose: in 51 ways for 
 | Checks and README | 15 min |
 | Two independent AI reviews | 33 min |
 | Fixes and last checks | 14 min |
+| My review and publishing, including the wait before it | 36 min |
