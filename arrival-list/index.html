@@ -8,144 +8,158 @@
 <meta property="og:title" content="Arrival list demo">
 <meta property="og:description" content="The front desk ticks which keys and parking passes are really there. At 6 PM, everything still open goes to a person.">
 <meta name="robots" content="noindex">
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%230b57c2'/%3E%3Cpath d='M12 26V8h5.5a5 5 0 0 1 0 10H12' fill='none' stroke='%23fff' stroke-width='4'/%3E%3C/svg%3E">
+<meta name="theme-color" content="#f4f1ea">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23121211'/%3E%3Cg fill='none' stroke='%23d6bc7a' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='11' cy='16' r='5'/%3E%3Cpath d='M16 16h11M23 16v4.5M19.5 16v3'/%3E%3C/g%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;600&family=Jost:wght@300&family=Space+Mono&display=swap">
 <style>
+/* The colours, the type and the shapes of the product that this would belong to. */
 :root {
-  color-scheme: light dark;
-  --ground: light-dark(#0b57c2, #0a2348);
-  --on-ground: #fff;
-  --on-ground-soft: light-dark(#dce8fc, #b9cdf0);
-  --panel: light-dark(#fff, #121d30);
-  --ink: light-dark(#14223a, #ebf1fb);
-  --soft: light-dark(#51607a, #a9b8d0);
-  --line: light-dark(#d5deea, #2d3d59);
-  --tint: light-dark(#e6effc, #1c3054);
-  --act: light-dark(#0b57c2, #8ab6ff);
-  --on-act: light-dark(#fff, #0a1b36);
-  --bad: light-dark(#c4310f, #ff9279);
-  --bad-tint: light-dark(#fdebe5, #43231d);
-  --frame: light-dark(#0a1a34, #050b16);
+  color-scheme: light;
+  --paper: #f4f1ea;
+  --card: #faf8f3;
+  --shade: #ece8de;
+  --line: #e0dbce;
+  --edge: #cfc9b9;
+  --ink: #1b1b1a;
+  --black: #121211;
+  --soft: #55544f;
+  --gold: #8a6a1e;
+  --gold-dark: #5e4712;
+  --gold-mid: #b8923a;
+  --gold-tint: #f0e6cc;
+  --bad: #8b3a2f;
+  --bad-tint: #f6ece7;
+  --text: "Hanken Grotesk", system-ui, sans-serif;
+  --display: Jost, "Hanken Grotesk", system-ui, sans-serif;
+  --label: 400 13px/1.3 "Space Mono", ui-monospace, monospace;
 }
 
 * { box-sizing: border-box; min-width: 0; margin: 0 }
-html { background: var(--ground) }
-body { max-width: 1340px; margin-inline: auto; padding: 22px max(16px, 3vw); color: var(--ink); font: 16px/1.4 Barlow, system-ui, sans-serif }
-h1, h2, h3 { line-height: 1.1; font-weight: 700; text-wrap: balance }
+html { background: var(--paper) }
+body { max-width: 1340px; margin-inline: auto; padding: 20px max(16px, 3vw); color: var(--ink); font: 16px/1.4 var(--text) }
+h1, h3 { font-family: var(--display); font-weight: 300; line-height: 1.15; letter-spacing: -.01em; text-wrap: balance }
+h2, .buildings h3 { font: var(--label); letter-spacing: .2em; text-transform: uppercase }
+h3 { font-size: 28px }
+p, li { text-wrap: pretty }
 ul, ol { list-style: none; padding: 0 }
+::selection { background: var(--gold-tint) }
 
-button { font: 600 16px/1.2 Barlow, system-ui, sans-serif; min-height: 44px; padding: 8px 16px; border: 2px solid var(--act); border-radius: 8px; background: transparent; color: var(--act); cursor: pointer }
-button:hover { background: var(--tint) }
-:focus-visible { outline: 3px solid var(--act); outline-offset: 2px }
+button { font: 500 16px/1.2 var(--text); min-height: 44px; padding: 8px 20px; border: 1px solid var(--gold); border-radius: 999px; background: var(--gold); color: var(--card); cursor: pointer; transition: background-color .12s, border-color .12s }
+button:hover { background: var(--gold-dark); border-color: var(--gold-dark) }
+:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px }
+
+/* Thin line icons */
+.icon { width: 24px; height: 24px; fill: none; stroke: var(--gold); stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round }
 
 /* The top: what this is, and the clock */
-.top { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: end; gap: 0 40px; color: var(--on-ground) }
-h1 { font-size: 38px }
-header p { margin-top: 6px; font-size: 17px; max-width: 60ch }
+.top { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: end; gap: 0 40px; padding-bottom: 16px; border-bottom: 1px solid var(--line) }
+h1 { font-size: 50px; line-height: 1.05; letter-spacing: -.02em }
+header { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 20px }
+header p { color: var(--soft) }
+header h1 + p { font-weight: 500; color: var(--ink) }
+header p:last-child { width: 100%; font-size: 17px }
 .clock div { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px }
-.clock div p { margin-inline-end: 12px }
-.clock strong { display: block; font-size: 30px; line-height: 1; font-variant-numeric: tabular-nums }
-.clock span { color: var(--on-ground-soft) }
-#hint { width: 0; min-width: 100%; margin-top: 8px; font-size: 17px; font-weight: 600; text-wrap: balance }
-.clock button { border-color: var(--on-ground); color: var(--on-ground) }
-.clock button:hover { background: rgb(255 255 255 / .16) }
-.clock #skip { background: var(--on-ground); color: light-dark(#0b57c2, #0a2348) }
-.clock #skip:hover { background: #dce8fc }
-.clock :focus-visible { outline-color: var(--on-ground) }
+.clock div p { margin-inline-end: auto; padding-inline-end: 12px }
+.clock strong { display: block; font: 300 34px/1 var(--display); letter-spacing: -.01em; font-variant-numeric: tabular-nums }
+.clock span { font-size: 15px; color: var(--soft) }
+#hint { margin-top: 8px; font-weight: 600; color: var(--gold-dark); text-wrap: balance }
+#again { background: transparent; border-color: var(--edge); color: var(--ink) }
+#again:hover { background: var(--shade); border-color: var(--soft) }
 
 /* The three screens */
-main { display: grid; grid-template-columns: minmax(0, 1.25fr) 326px minmax(0, 1fr); gap: 32px; margin-top: 22px }
+main { display: grid; grid-template-columns: minmax(0, 1.25fr) 326px minmax(0, 1fr); gap: 32px; margin-top: 18px }
 section { display: flex; flex-direction: column }
-section > h2 { font-size: 19px; color: var(--on-ground) }
-section > h2 + p { color: var(--on-ground-soft); margin: 2px 0 10px }
-.panel { flex: 1; display: flex; flex-direction: column; background: var(--panel); border-radius: 14px; padding: 20px 22px }
-.panel h3 { font-size: 22px }
-.panel h3 + p { color: var(--soft); margin-top: 4px }
+section > h2 + p { color: var(--soft); margin: 3px 0 10px }
+.panel { flex: 1; display: flex; flex-direction: column; background: var(--card); border: 1px solid var(--line); border-radius: 2px; padding: 18px 22px 20px }
+.panel h3 + p { color: var(--soft); margin-top: 3px }
 
 /* Front desk */
-.guest { border-top: 1px solid var(--line); margin-top: 14px; padding-top: 12px }
-.guest > p { display: flex; justify-content: space-between; gap: 12px }
-.guest > p b { font-size: 18px; font-weight: 600 }
-.guest > p span { color: var(--soft) }
-.item { display: grid; grid-template-columns: 26px minmax(0, 1fr) auto; align-items: center; gap: 2px 10px; margin-top: 6px }
+.guest { border-top: 1px solid var(--line); margin-top: 13px; padding-top: 11px }
+.guest > p { display: flex; justify-content: space-between; align-items: baseline; gap: 12px }
+.guest > p b { font-size: 17px; font-weight: 600 }
+.guest > p span { font-size: 15px; color: var(--soft) }
+.item { display: grid; grid-template-columns: 24px minmax(0, 1fr) auto; align-items: center; gap: 2px 10px; margin-top: 5px }
 .item small { grid-column: 2 / -1; font-size: 14px; color: var(--soft) }
 .item small:empty { display: none }
 .item.bad small { color: var(--bad) }
-.pair { display: flex }
-.pair button { border-color: var(--line); color: var(--ink); padding-inline: 14px }
-.pair button:first-child { border-radius: 8px 0 0 8px; border-inline-end: 0 }
-.pair button:last-child { border-radius: 0 8px 8px 0 }
-.pair button:focus-visible { position: relative; z-index: 1 }
-.pair [data-do=here][aria-pressed=true] { background: var(--act); border-color: var(--act); color: var(--on-act) }
-.pair [data-do=missing][aria-pressed=true] { background: var(--bad-tint); box-shadow: inset 0 0 0 2px var(--bad); border-color: var(--bad); color: var(--bad) }
-#left { background: var(--tint); border-radius: 8px; margin-top: auto; padding: 10px 14px }
-#guests { padding-bottom: 16px }
-.sign { display: grid; place-items: center; width: 26px; height: 26px; border-radius: 5px; background: #0b57c2; color: #fff; font: 700 18px/1 Barlow, system-ui, sans-serif }
-.key { width: 26px; height: 26px; fill: none; stroke: var(--soft); stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round }
+/* The chosen half is a pill inside a pill: the clear border keeps the whole half easy to tap. */
+.pair { display: flex; border: 1px solid var(--edge); border-radius: 999px }
+.pair button { padding: 4px 14px; border: 4px solid transparent; background: transparent padding-box; color: var(--ink) }
+.pair button:hover { background-color: var(--shade) }
+.pair [data-do=here][aria-pressed=true] { background-color: var(--black); color: var(--card) }
+.pair [data-do=missing][aria-pressed=true] { background-color: var(--bad); color: var(--card) }
+#left { background: var(--shade); border-radius: 2px; margin-top: auto; padding: 9px 14px }
+#guests { padding-bottom: 14px }
 
 /* Ana's phone */
-.phone { flex: 1; background: var(--panel); border: 9px solid var(--frame); border-radius: 46px; padding: 12px 18px 20px; box-shadow: 0 0 0 1px light-dark(#0a1a34, #52658a) }
+.phone { flex: 1; background: var(--paper); border: 8px solid var(--black); border-radius: 46px; padding: 12px 18px 18px }
 .bar { position: relative; display: flex; justify-content: space-between; align-items: center; height: 26px; padding-inline: 12px; font-weight: 600; font-size: 15px }
-.bar::before { content: ""; position: absolute; left: 50%; top: 2px; width: 84px; height: 22px; margin-left: -42px; border-radius: 12px; background: var(--frame) }
+.bar::before { content: ""; position: absolute; left: 50%; top: 2px; width: 84px; height: 22px; margin-left: -42px; border-radius: 12px; background: var(--black) }
 .bar svg { width: 24px; height: 12px }
-.phone h3 { font-size: 23px; margin-top: 16px }
-.phone h3 + p { color: var(--soft); margin-top: 4px }
-.state { display: grid; grid-template-columns: 26px minmax(0, 1fr); align-items: center; gap: 0 10px; margin-top: 10px; padding: 9px 11px; border-radius: 10px; border: 2px dashed var(--line) }
+.phone h3 { margin-top: 14px; font-size: 26px }
+.phone h3 + p { color: var(--soft); margin-top: 3px }
+.state { display: grid; grid-template-columns: 24px minmax(0, 1fr); align-items: center; gap: 0 10px; margin-top: 10px; padding: 9px 12px; border: 1px dashed var(--edge); border-radius: 2px }
 .state b { font-weight: 600 }
-.state small { grid-column: 2; font-size: 14px; line-height: 1.35; color: var(--soft) }
-.state.here { border: 2px solid var(--act); background: var(--tint) }
-.way { display: block; width: 100%; margin-top: 14px; border-radius: 10px }
-.way text { font: 600 13px Barlow, system-ui, sans-serif; fill: var(--ink); text-anchor: middle }
-.way circle + text { fill: #fff; font-size: 14px }
+.state small { grid-column: 2; font-size: 14px; line-height: 1.35; color: var(--soft); text-wrap: pretty }
+.state.here { background: var(--card); border: 1px solid var(--gold-mid) }
+.state.here small { padding-inline-start: 19px; text-indent: -19px; text-wrap: balance }
+.state small .icon { width: 14px; height: 14px; stroke-width: 3.4; margin-inline-end: 5px; vertical-align: -2px }
+.way { display: block; width: 100%; margin-top: 14px; border-radius: 2px }
+.way text { font: 500 13px var(--text); fill: var(--ink); text-anchor: middle }
+.way .number { fill: var(--card); font-weight: 600 }
 .steps li { display: grid; grid-template-columns: 24px minmax(0, 1fr); gap: 8px; margin-top: 10px; line-height: 1.3; font-size: 15px }
-.steps i { display: grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; background: #0b57c2; color: #fff; font: 700 14px/1 Barlow, system-ui, sans-serif }
+.steps i { display: grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; background: var(--black); color: var(--card); font: 600 13px/1 var(--text) }
 
 /* Host team */
-.task { border: 2px solid var(--bad); border-radius: 10px; margin-top: 14px; padding: 12px 14px 14px }
-.task b { font-size: 18px; font-weight: 600 }
+.task { background: var(--bad-tint); border: 1px solid var(--bad); border-radius: 2px; margin-top: 14px; padding: 12px 16px 16px }
+.task b { font-size: 17px; font-weight: 600 }
 .task p { color: var(--soft); font-size: 15px }
 .task .why { color: var(--bad); font-weight: 600; margin-top: 6px }
-.task button { width: 100%; margin-top: 10px; background: var(--act); color: var(--on-act) }
-.task button:hover { background: light-dark(#084599, #a9c9ff) }
-.task.coming { border: 2px dashed var(--line) }
-.task.here { border-color: var(--act); background: var(--tint) }
-.task.coming .why, .task.here .why { color: var(--act) }
-.rack { display: block; width: 100%; max-width: 300px; margin: 18px auto 0; fill: none; stroke: var(--act); stroke-width: 2.4; stroke-linecap: round }
-.rack rect { fill: var(--tint); stroke: none }
+.task button { width: 100%; margin-top: 10px }
+.task.coming { background: none; border: 1px dashed var(--edge) }
+.task.here { background: none; border-color: var(--gold-mid) }
+.task.coming .why, .task.here .why { color: var(--gold-dark) }
+.rack { display: block; width: 100%; max-width: 300px; margin: 18px auto 0; fill: none; stroke: var(--gold); stroke-width: 1.3; stroke-linecap: round }
+.rack rect { fill: var(--shade); stroke: none }
 .buildings { margin-top: auto; padding-top: 22px }
-.buildings h3 { font-size: 18px; border-top: 1px solid var(--line); padding-top: 14px }
-.buildings li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 12px; margin-top: 8px }
+.buildings h3 { color: var(--soft); border-top: 1px solid var(--line); padding-top: 16px }
+.buildings li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 5px 12px; margin-top: 9px }
 .buildings li span { color: var(--soft); font-variant-numeric: tabular-nums }
-.buildings li div { grid-column: 1 / -1; height: 8px; border-radius: 4px; background: var(--tint) }
-.buildings li div::before { content: ""; display: block; width: var(--share); height: 100%; border-radius: 4px; background: var(--act) }
+.buildings li div { grid-column: 1 / -1; height: 3px; background: var(--line) }
+.buildings li div::before { content: ""; display: block; width: var(--share); height: 100%; background: var(--gold); transition: width .4s cubic-bezier(.16, 1, .3, 1) }
 #on-time { margin-top: 14px; font-weight: 600 }
 
-footer { margin-top: 18px; color: var(--on-ground-soft); font-size: 15px }
+footer { margin-top: 16px; color: var(--soft); font-size: 15px }
 .heard { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%) }
 
-.new { animation: new 1s ease-out }
-@keyframes new { from { box-shadow: 0 0 0 7px var(--act) } to { box-shadow: 0 0 0 0 transparent } }
-@media (prefers-reduced-motion: reduce) { .new { animation: none } }
+/* What just changed on the phone lights up for a moment */
+.new { animation: new 1.4s cubic-bezier(.16, 1, .3, 1) }
+@keyframes new { 0%, 25% { background: var(--gold-tint); box-shadow: 0 0 0 5px var(--gold-tint) } }
+@media (prefers-reduced-motion: reduce) { .new, .buildings li div::before { animation: none; transition: none } }
 
 @media (max-width: 1120px) {
   main { grid-template-columns: minmax(0, 1fr) 310px; gap: 26px 20px }
   #team { grid-column: 1 / -1 }
   .top { grid-template-columns: minmax(0, 1fr); row-gap: 14px }
+  .clock div p { margin-inline-end: 0 }
 }
 @media (max-width: 680px) {
   .top { display: contents }
-  header { color: var(--on-ground) }
-  .clock { position: sticky; top: 0; z-index: 2; margin: 10px -16px 0; padding: 8px 16px; background: var(--ground); color: var(--on-ground) }
+  h1 { font-size: 42px }
+  .clock { position: sticky; top: 0; z-index: 2; margin: 10px -16px 0; padding: 10px 16px; background: var(--paper); border-block: 1px solid var(--line) }
   .clock div p { display: flex; align-items: baseline; gap: 8px; width: 100%; margin: 0 }
-  .clock strong { font-size: 24px }
-  main { grid-template-columns: minmax(0, 1fr); margin-top: 12px }
+  .clock strong { font-size: 28px }
+  main { grid-template-columns: minmax(0, 1fr); margin-top: 18px }
   .phone { flex: none; width: 100%; max-width: 330px; margin-inline: auto }
 }
 @media (max-width: 420px) {
   .panel { padding: 16px }
-  .pair button { padding-inline: 11px }
+  .pair button { padding-inline: 10px; font-size: 15px }
+}
+@media (max-width: 350px) {
+  .pair button { padding-inline: 7px }
 }
 </style>
 </head>
@@ -154,6 +168,7 @@ footer { margin-top: 18px; color: var(--on-ground-soft); font-size: 15px }
 <div class="top">
   <header>
     <h1>Arrival list</h1>
+    <p>A concept by Mateo Altamirano</p>
     <p>Keys and parking passes count as ready only when the front desk says so.</p>
   </header>
   <div class="clock">
@@ -188,20 +203,17 @@ footer { margin-top: 18px; color: var(--on-ground-soft); font-size: 15px }
       <div class="state" id="phone-keys"></div>
       <div class="state" id="phone-pass"></div>
       <svg class="way" viewBox="0 0 270 120" role="img" aria-label="The street side of Elm House. On the left is the main entrance, marked 1. On the right are two garage doors. The first one is for deliveries. The second one is yours, marked 2, with a card reader next to it.">
-        <rect width="270" height="96" fill="light-dark(#dbe7f7, #24385a)"/>
-        <path d="M10 0h20v8H10zM44 0h20v8H44zM78 0h20v8H78zM112 0h20v8h-20zM146 0h20v8h-20zM180 0h20v8h-20zM214 0h20v8h-20zM248 0h20v8h-20z" fill="light-dark(#f7fbff, #ffdf9a)"/>
-        <rect y="96" width="270" height="24" fill="light-dark(#aab9cd, #0c1728)"/>
-        <path d="M22 50h64l-7-12H29z" fill="#0b57c2"/>
-        <path d="M32 52h44v44H32zM54 52v44" fill="light-dark(#f7fbff, #ffdf9a)" stroke="#14223a" stroke-width="2.5"/>
-        <path d="M50 72v8M58 72v8" stroke="#14223a" stroke-width="2.5" stroke-linecap="round"/>
-        <path d="M110 42h62v54h-62z" fill="light-dark(#8fa3bf, #51678a)"/>
-        <path d="M110 55h62M110 68h62M110 81h62" stroke="light-dark(#dbe7f7, #24385a)" stroke-width="2"/>
-        <path d="M184 42h62v54h-62z" fill="#0b57c2"/>
-        <path d="M184 55h62M184 68h62M184 81h62" stroke="#7fb0ff" stroke-width="2"/>
-        <g fill="light-dark(#14223a, #dbe7f7)"><path d="M254.5 74h3v22h-3z"/><rect x="250" y="60" width="12" height="15" rx="2"/><circle cx="256" cy="67" r="2.5" fill="light-dark(#7fd0ff, #0b57c2)"/></g>
+        <path fill="#ece8de" d="M0 0h270v96H0z"/>
+        <path fill="#faf8f3" d="M10 0h20v8H10zM44 0h20v8H44zM78 0h20v8H78zM112 0h20v8h-20zM146 0h20v8h-20zM180 0h20v8h-20zM214 0h20v8h-20zM248 0h20v8h-20z"/>
+        <path fill="#e0dbce" d="M0 96h270v24H0z"/><path stroke="#cfc9b9" d="M0 96.5h270"/>
+        <path fill="#8a6a1e" d="M22 50h64l-7-12H29z"/>
+        <path fill="#faf8f3" stroke="#1b1b1a" stroke-width="1.6" d="M32 52h44v44H32zM54 52v44M50 72v8M58 72v8"/>
+        <path fill="#cfc9b9" d="M110 42h62v54h-62z"/><path stroke="#ece8de" stroke-width="1.6" d="M110 55h62M110 68h62M110 81h62"/>
+        <path fill="#8a6a1e" d="M184 42h62v54h-62z"/><path stroke="#d6bc7a" stroke-width="1.6" d="M184 55h62M184 68h62M184 81h62"/>
+        <path fill="#1b1b1a" d="M254.5 74h3v22h-3zM250 60h12v15h-12z"/><circle cx="256" cy="67" r="2.5" fill="#d6bc7a"/>
         <text x="54" y="31">Main entrance</text><text x="141" y="34">Deliveries</text><text x="215" y="34">Your door</text>
-        <circle cx="54" cy="107" r="10.5" fill="#0b57c2"/><text x="54" y="111.8">1</text>
-        <circle cx="215" cy="107" r="10.5" fill="#0b57c2"/><text x="215" y="111.8">2</text>
+        <circle cx="54" cy="107" r="10" fill="#121211"/><text class="number" x="54" y="111.6">1</text>
+        <circle cx="215" cy="107" r="10" fill="#121211"/><text class="number" x="215" y="111.6">2</text>
       </svg>
       <ol class="steps">
         <li><i aria-hidden="true">1</i><span>Stop at the main entrance. The front desk has an envelope for you.</span></li>
@@ -264,11 +276,13 @@ let demo = start();
 const $ = (id) => document.getElementById(id);
 const setText = (id, text) => { if ($(id).textContent !== text) $(id).textContent = text; };
 const isPass = (id) => id.endsWith('pass');
-const icon = (id) => (isPass(id)
-  ? '<span class="sign" aria-hidden="true">P</span>'
-  : '<svg class="key" viewBox="0 0 26 26" aria-hidden="true"><circle cx="8.5" cy="13" r="5"/><path d="M13.5 13H24M20 13v4.5M16.5 13v3"/></svg>');
+const draw26 = (shape) => `<svg class="icon" viewBox="0 0 26 26" aria-hidden="true">${shape}</svg>`;
+const icon = (id) => draw26(isPass(id)
+  ? '<rect x="3.5" y="3.5" width="19" height="19" rx="2"/><path d="M10.5 18.5v-11H14a3.4 3.4 0 0 1 0 6.8h-3.5"/>'
+  : '<circle cx="8.5" cy="13" r="5"/><path d="M13.5 13H24M20 13v4.5M16.5 13v3"/>');
+const tick = draw26('<path d="M4 14l6 6L22 7"/>');
 // All keys on their hooks: what the team sees when nothing is missing.
-const rack = `<svg class="rack" viewBox="0 0 240 112" aria-hidden="true"><rect width="240" height="112" rx="10"/>${
+const rack = `<svg class="rack" viewBox="0 0 240 112" aria-hidden="true"><rect width="240" height="112" rx="2"/>${
   Array.from({ length: 8 }, (_, i) => `<path transform="translate(${36 + (i % 4) * 56} ${14 + (i > 3 ? 50 : 0)})" d="M0 0v5M0 15v21M0 26h6M0 33h5M0 5a5 5 0 1 0 0 10a5 5 0 1 0 0-10"/>`).join('')}</svg>`;
 const inState = (...states) => Object.keys(demo.items).filter((id) => states.includes(demo.items[id].state));
 const apply = (rule, id) => { demo.items[id] = rules[rule](demo.items[id], times[demo.step]); };
@@ -293,7 +307,7 @@ function drawHint(now) {
 
 function drawDesk(now) {
   setText('desk-title', `Arrivals ${now.day === 'Friday' ? 'today' : 'tomorrow'}, January 8`);
-  setText('desk-note', now.late ? 'Elm House. You can still tick what comes in later.' : 'Elm House. Please check your desk by 6 PM today.');
+  setText('desk-note', now.late ? 'Elm House. You can still tick what comes in later.' : 'Elm House. Please check your desk by 6\u00a0PM today.');
   for (const [id, { state, deskSaid }] of Object.entries(demo.items)) {
     $(id).classList.toggle('bad', state === 'team');
     $(id).querySelector('[data-do=here]').setAttribute('aria-pressed', state === 'here');
@@ -320,7 +334,7 @@ function drawPhone(now) {
     const { state, at } = demo.items[id];
     const isHere = state === 'here';
     const small = isHere ? `${line.detail}Confirmed ${at.day}, ${at.time}` : state === 'open' ? line.open : line.team;
-    const html = `${icon(id)}<b>${isHere ? line.here : line.wait}</b><small>${small}</small>`;
+    const html = `${icon(id)}<b>${isHere ? line.here : line.wait}</b><small>${isHere ? tick : ''}${small}</small>`;
     const box = $(line.box);
     if (box.dataset.shown === html) continue;
     box.className = `state${isHere ? ' here' : ''}`;
