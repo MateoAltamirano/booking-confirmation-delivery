@@ -1,6 +1,6 @@
 import { join } from 'node:path';
 import type { TestContext } from 'node:test';
-import { Inbox } from '../../src/guest-device/inbox.ts';
+import { ProviderMessages } from '../../src/guest-device/provider-messages.ts';
 import { createServer, type Server, type ServerOptions } from '../../src/server/server.ts';
 import { temporaryDirectory } from './temporary-directory.ts';
 import { TestGuestDevices } from './test-guest-devices.ts';
@@ -30,7 +30,7 @@ export class TestSystem {
     t.after(() => system?.shutDown()); // registered first, so that nothing is still being saved when the directory goes
 
     const directory = await temporaryDirectory(t);
-    const devices = new TestGuestDevices(await Inbox.open(join(directory, 'inbox.json')));
+    const devices = new TestGuestDevices(await ProviderMessages.open(join(directory, 'messages.json')));
     system = new TestSystem(directory, devices, options);
     await system.restart();
     return system;

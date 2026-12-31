@@ -140,7 +140,7 @@ export async function createHttpInterface(options: HttpOptions): Promise<Fastify
       .send(
         gauge('confirmations_pending', 'Not acknowledged yet, including overdue ones.', all.length - delivered) +
           gauge('confirmations_overdue', 'Pending for so long that a person should step in.', overdue) +
-          gauge('confirmations_delivered', 'Acknowledged by the guest device.', delivered),
+          gauge('confirmations_delivered', 'Acknowledged by the provider.', delivered),
       );
   });
 

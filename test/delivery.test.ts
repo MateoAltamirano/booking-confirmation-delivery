@@ -3,7 +3,7 @@ import { mkdir, rm } from 'node:fs/promises';
 import { join } from 'node:path';
 import { describe, test } from 'node:test';
 import { setTimeout as sleep } from 'node:timers/promises';
-import { Inbox } from '../src/guest-device/inbox.ts';
+import { ProviderMessages } from '../src/guest-device/provider-messages.ts';
 import type { Channel } from '../src/server/channel.ts';
 import { eventually } from './support/eventually.ts';
 import { MINUTE, SECOND, TestSystem } from './support/test-system.ts';
@@ -106,12 +106,12 @@ describe('delivery', () => {
     await system.book('R123', 'ana@example.com');
     await system.pass(0);
 
-    const restartedProvider = await Inbox.open(join(system.directory, 'inbox.json'));
+    const restartedProvider = await ProviderMessages.open(join(system.directory, 'messages.json'));
 
     assert.equal(await restartedProvider.receive(system.devices.pushes[0]!), 'repeat');
   });
 
-  test('is not held up by another guest whose device never answers', async (t) => {
+  test('is not held up by an attempt for another guest that never gets an answer', async (t) => {
     const reached: string[] = [];
     let release = () => {};
     t.after(() => release());
@@ -125,9 +125,9 @@ describe('delivery', () => {
     system.dispatcher.start();
 
     await system.book('R1', 'silent@example.com');
-    await eventually('the silent device is tried', () => reached.includes('silent@example.com'));
+    await eventually('the attempt without an answer starts', () => reached.includes('silent@example.com'));
     await system.book('R2', 'ana@example.com');
-    await eventually("Ana's device is tried", () => reached.includes('ana@example.com'));
+    await eventually('the attempt for Ana starts', () => reached.includes('ana@example.com'));
   });
 
   test('never runs more than 100 attempts at the same time', async (t) => {

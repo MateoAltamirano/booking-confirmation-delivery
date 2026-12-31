@@ -8,13 +8,15 @@ We tried each option with a lost acknowledgement, a late one, and a message that
 
 | Option | Old contact has | New contact has |
 | --- | --- | --- |
-| Keep the code and the delivery ID | a working code | nothing, although the booking counts as delivered |
+| Keep the code and the delivery ID | a working code | nothing, because the provider takes it for a repeat, although the booking counts as delivered |
 | Keep the code, with a new delivery ID | a working code | the same code, so the guest got it twice |
 | **New code and new delivery ID** | a code that no longer works | the only working code |
 
+If SMS and email go through different providers, a change from one to the other makes the first option end like the second.
+
 ## Consequences
 
-- A guest may see two messages with different codes. The new one says that it replaces any earlier code.
-- A replaced code is never given to another booking. Otherwise an old message could open a stranger's booking.
+- A guest may see two messages with different codes, and the old one can arrive last. So the new one says that any other code for the booking no longer works.
+- A replaced code gets the same answer as one that never existed, and it is never given to another booking. Otherwise an old message could open a stranger's booking.
 - An acknowledgement for a replaced confirmation changes nothing.
 - Every change creates a new code, even if the old one was never sent. One rule without exceptions also covers an attempt that is under way.

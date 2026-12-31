@@ -5,7 +5,7 @@ import type { AddressInfo } from 'node:net';
 import { json } from 'node:stream/consumers';
 import { describe, test, type TestContext } from 'node:test';
 import { promisify } from 'node:util';
-import { byContact, type Channel, WebhookChannel } from '../../src/server/channel.ts';
+import { byContact, type Channel, HttpChannel } from '../../src/server/channel.ts';
 
 const confirmation = {
   deliveryId: '5f0c1a52-6d0f-4c39-9d53-0d8f6d0c7a11',
@@ -25,7 +25,7 @@ async function listen(t: TestContext, listener: RequestListener): Promise<string
   return `http://127.0.0.1:${(server.address() as AddressInfo).port}/confirmations`;
 }
 
-describe('webhook channel', () => {
+describe('HTTP channel', () => {
   test('posts the confirmation as JSON', async (t) => {
     let received: unknown;
     const url = await listen(t, async (request, response) => {
@@ -33,14 +33,14 @@ describe('webhook channel', () => {
       response.writeHead(202).end();
     });
 
-    await new WebhookChannel(url, 1_000).push(confirmation);
+    await new HttpChannel(url, 1_000).push(confirmation);
 
     assert.deepEqual(received, confirmation);
   });
 
   test('fails when the provider answers with an error', async (t) => {
     const url = await listen(t, (_request, response) => response.writeHead(503).end());
-    await assert.rejects(new WebhookChannel(url, 1_000).push(confirmation), /503/);
+    await assert.rejects(new HttpChannel(url, 1_000).push(confirmation), /503/);
   });
 
   test('does not follow redirects, so the code never goes to another address', async (t) => {
@@ -51,13 +51,13 @@ describe('webhook channel', () => {
     });
     const url = await listen(t, (_request, response) => response.writeHead(307, { location: elsewhere }).end());
 
-    await assert.rejects(new WebhookChannel(url, 1_000).push(confirmation));
+    await assert.rejects(new HttpChannel(url, 1_000).push(confirmation));
     assert.equal(isLeaked, false);
   });
 
   test('gives up on a provider that accepts the connection but never answers', async (t) => {
     const url = await listen(t, () => {});
-    await assert.rejects(new WebhookChannel(url, 50).push(confirmation), { name: 'TimeoutError' });
+    await assert.rejects(new HttpChannel(url, 50).push(confirmation), { name: 'TimeoutError' });
   });
 
   test('fails when nothing is listening', async () => {
@@ -66,7 +66,7 @@ describe('webhook channel', () => {
     const { port } = server.address() as AddressInfo;
     await promisify(server.close.bind(server))();
 
-    await assert.rejects(new WebhookChannel(`http://127.0.0.1:${port}/`, 1_000).push(confirmation), (error: Error) => {
+    await assert.rejects(new HttpChannel(`http://127.0.0.1:${port}/`, 1_000).push(confirmation), (error: Error) => {
       assert.equal((error.cause as NodeJS.ErrnoException).code, 'ECONNREFUSED');
       return true;
     });

@@ -60,11 +60,12 @@ async function playStory(): Promise<void> {
   await setMode(EMAIL, 'losing-acknowledgements');
   const changed = await request('PATCH', `${serverUrl}/bookings/R123`, { guest: EMAIL });
   check('the change is accepted', changed.status === 200);
-  const { confirmationCode: code } = await until('the email', async () => (await device(EMAIL)).received[0]);
-  console.log(`   Ana's inbox: your code is ${styleText('bold', code)}. It replaces any earlier code`);
+  const { confirmationCode: code, replacesEarlierCode } = await until('the email', async () => (await device(EMAIL)).received[0]);
+  console.log(`   Ana's inbox: your code is ${styleText('bold', code)}`);
+  check('the email says that any other code no longer works', replacesEarlierCode);
   await until('a repeat', async () => (await device(EMAIL)).received[0]!.repeatsDropped > 0);
   check('the server could not know that it arrived, so it sent it again', (await deliveryStatus()).deliveryStatus === 'pending');
-  check('the provider dropped the repeat, so Ana got one email', (await device(EMAIL)).received.length === 1);
+  check('the provider dropped the repeat, so Ana got one email', (await timesShown(EMAIL)) === 1);
   check('the code was in no reply to the booking system', ![booked, changed].some(({ text }) => text.includes(code)));
 
   step(5, 'The old phone is switched on, and gets the SMS that the provider was holding');
@@ -94,9 +95,8 @@ async function playStory(): Promise<void> {
   const tooLate = await request('PATCH', `${serverUrl}/bookings/R123`, { guest: PHONE });
   check('another change comes too late', tooLate.status === 409);
   await sleep(4_000); // more than the longest wait
-  const [oldDevice, newDevice] = [await device(PHONE), await device(EMAIL)];
   check('no attempts follow', (await deliveryStatus()).attempts === delivered.attempts);
-  check('Ana gets nothing new', oldDevice.received.length === 1 && newDevice.received.length === 1);
+  check('Ana gets nothing new', (await timesShown(PHONE)) === 1 && (await timesShown(EMAIL)) === 1);
 
   console.log(styleText('green', '\nEverything held: Ana got one email, and its code is the only one that works.'));
 }
@@ -116,7 +116,7 @@ function startServer(): Promise<ChildProcess> {
 function startDevices(): Promise<ChildProcess> {
   return start('guest-devices', 'src/guest-device/main.ts', `${devicesUrl}/devices/${PHONE}`, {
     PORT: new URL(devicesUrl).port,
-    INBOX_FILE: join(directory, 'guest-devices.json'),
+    MESSAGES_FILE: join(directory, 'guest-devices.json'),
     SERVER_URL: serverUrl,
   });
 }
@@ -146,7 +146,14 @@ async function deliveryStatus() {
 
 async function device(contact: string) {
   const response = await fetch(`${devicesUrl}/devices/${contact}`);
-  return (await response.json()) as { held: number; received: { confirmationCode: string; repeatsDropped: number }[] };
+  type Received = { confirmationCode: string; replacesEarlierCode: boolean; repeatsDropped: number };
+  return (await response.json()) as { held: number; received: Received[] };
+}
+
+/** How often a message appeared on a device. The simulator prints a line each time. */
+async function timesShown(contact: string): Promise<number> {
+  const log = await readFile(join(directory, 'guest-devices.log'), 'utf8');
+  return log.split('\n').filter((line) => line.startsWith(`${contact} gets an`)).length;
 }
 
 async function setMode(contact: string, mode: string): Promise<void> {

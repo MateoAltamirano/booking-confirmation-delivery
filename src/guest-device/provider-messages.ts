@@ -3,8 +3,8 @@ import { DurableFile } from '../shared/durable-file.ts';
 
 export type Message = Confirmation &
   Readonly<{
-    /** False while the provider holds the message for a device that is offline. */
-    hasArrived: boolean;
+    /** True while the provider holds the message for a device that is offline. Missing in files of the first version. */
+    isHeld?: boolean;
     repeatsDropped: number;
   }>;
 
@@ -14,28 +14,29 @@ export type Outcome = 'arrived' | 'held' | 'repeat';
 type MessagesByDelivery = Readonly<Record<string, Message>>;
 
 /**
- * Every message that the providers have accepted, one for each delivery ID.
+ * Every message that the simulated providers have accepted, one for each delivery ID.
  * It is saved, so restarting a provider does not cause a repeat or lose a message that it holds.
  */
-export class Inbox {
+export class ProviderMessages {
   readonly #file: DurableFile<MessagesByDelivery>;
 
   private constructor(file: DurableFile<MessagesByDelivery>) {
     this.#file = file;
   }
 
-  static async open(path: string): Promise<Inbox> {
-    return new Inbox(await DurableFile.open<MessagesByDelivery>(path, {}));
+  static async open(path: string): Promise<ProviderMessages> {
+    return new ProviderMessages(await DurableFile.open<MessagesByDelivery>(path, {}));
   }
 
   /** Saves a new message, or counts a repeat. A device that is offline gets it once it is released. */
   receive(confirmation: Confirmation, isOnline = true): Promise<Outcome> {
     return this.#file.update<Outcome>((messages) => {
       const known = messages[confirmation.deliveryId];
-      const outcome = known?.hasArrived ? 'repeat' : isOnline ? 'arrived' : 'held';
+      const outcome = known && !known.isHeld ? 'repeat' : isOnline ? 'arrived' : 'held';
       const message = {
         ...confirmation,
-        hasArrived: outcome !== 'held',
+        ...known, // a repeat cannot change a message that was already accepted
+        isHeld: outcome === 'held',
         repeatsDropped: known ? known.repeatsDropped + 1 : 0,
       };
       return { value: { ...messages, [confirmation.deliveryId]: message }, result: outcome };
@@ -46,8 +47,8 @@ export class Inbox {
   release(guest: string): Promise<Message[]> {
     return this.#file.update((messages) => {
       const released = Object.values(messages)
-        .filter((message) => message.guest === guest && !message.hasArrived)
-        .map((message) => ({ ...message, hasArrived: true }));
+        .filter((message) => message.guest === guest && message.isHeld)
+        .map((message) => ({ ...message, isHeld: false }));
       const changes = Object.fromEntries(released.map((message) => [message.deliveryId, message]));
       return { value: { ...messages, ...changes }, result: released };
     });

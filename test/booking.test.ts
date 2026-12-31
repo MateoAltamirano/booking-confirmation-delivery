@@ -86,6 +86,10 @@ describe('booking', () => {
     const { confirmationCode, guest } = system.devices.shown[0]!;
     assert.equal(guest, '+59171234567');
     assert.equal((await system.get(`/${confirmationCode}`)).json().guest, '***67');
+
+    for (const number of ['+2901234', '+123456789012345']) { // the shortest and the longest
+      assert.equal((await system.book(number, number)).statusCode, 201, number);
+    }
   });
 
   test('rejects requests without a usable reservation ID and contact', async (t) => {
@@ -105,8 +109,9 @@ describe('booking', () => {
       { reservationId: 'R123', guest: '71234567' }, // which country?
       { reservationId: 'R123', guest: '0059171234567' },
       { reservationId: 'R123', guest: '+591 71234567' }, // a second spelling would look like a different contact
-      { reservationId: 'R123', guest: '+59171' },
-      { reservationId: 'R123', guest: '+5917123456789012' },
+      { reservationId: 'R123', guest: '+0591712345' }, // no country code starts with 0
+      { reservationId: 'R123', guest: '+290123' },
+      { reservationId: 'R123', guest: '+1234567890123456' },
     ]) {
       const reply = await system.post('/bookings', invalid);
       assert.equal(reply.statusCode, 400, JSON.stringify(invalid));

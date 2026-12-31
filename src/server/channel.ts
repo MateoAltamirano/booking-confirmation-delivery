@@ -11,7 +11,7 @@ export interface Channel {
 }
 
 /** Hands confirmations to a messaging provider over HTTP. */
-export class WebhookChannel implements Channel {
+export class HttpChannel implements Channel {
   readonly #url: string;
   readonly #timeoutMs: number;
 

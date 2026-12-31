@@ -55,5 +55,7 @@ function url(env: Environment, name: string, fallback: string): string {
   if (!/^https?:\/\//.test(text) || !URL.canParse(text)) {
     throw new Error(`${name} must start with http:// or https://, but it is "${text}".`);
   }
+  const { username, password } = new URL(text);
+  if (username || password) throw new Error(`${name} must not contain a user name or password, which fetch refuses.`);
   return text;
 }

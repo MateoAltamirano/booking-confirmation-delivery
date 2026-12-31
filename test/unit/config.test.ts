@@ -28,6 +28,8 @@ describe('settings', () => {
       assert.throws(() => readConfig({ SMS_URL: value }), /SMS_URL/, value);
       assert.throws(() => readConfig({ EMAIL_URL: value }), /EMAIL_URL/, value);
     }
+    const isSafeToPrint = ({ message }: Error) => message.includes('SMS_URL') && !message.includes('secret');
+    assert.throws(() => readConfig({ SMS_URL: 'https://user:secret@provider.test/' }), isSafeToPrint);
   });
 
   test('are refused when two attempts at the same delivery could overlap', () => {

@@ -244,7 +244,7 @@ describe('changing the contact', () => {
       const reservationId = `R${i}`;
       await system.book(reservationId, PHONE);
       await system.pass(0);
-      const { deliveryId, confirmationCode } = system.devices.shown.at(-1)!;
+      const { deliveryId, confirmationCode } = system.devices.shown.find((shown) => shown.reservationId === reservationId)!;
       const requests = [() => system.acknowledge(deliveryId), () => system.changeContact(reservationId, EMAIL)];
       if (i % 2) requests.reverse();
 
@@ -334,6 +334,29 @@ describe('support view after the contact changed', () => {
 
     await system.pass(10 * MINUTE - 1);
     assert.equal((await support()).overdue, false);
+    await system.pass(1);
+    assert.equal((await support()).overdue, true);
+  });
+
+  test('starts over with every other contact, but not when a change is repeated', async (t) => {
+    const system = await TestSystem.start(t);
+    system.devices.behaviour = 'unreachable';
+    const support = async () => (await system.get('/bookings/R123')).json();
+    await system.book('R123', PHONE);
+    await system.changeContact('R123', EMAIL);
+    await system.pass(9 * MINUTE);
+
+    const before = await support();
+    await system.changeContact('R123', EMAIL);
+    assert.equal(before.attempts, 1);
+    assert.deepEqual(await support(), before);
+
+    await system.changeContact('R123', PHONE);
+    await system.pass(10 * MINUTE - 1);
+    const after = await support();
+    assert.equal(after.attempts, 1);
+    assert.equal(after.contactChangedAt, '2026-01-01T12:09:00.000Z');
+    assert.equal(after.overdue, false);
     await system.pass(1);
     assert.equal((await support()).overdue, true);
   });

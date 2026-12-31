@@ -2,12 +2,12 @@ import { createGuestDevices } from './app.ts';
 
 const {
   PORT = '4000',
-  INBOX_FILE = 'data/guest-devices.json',
+  MESSAGES_FILE = 'data/guest-devices.json',
   SERVER_URL = 'http://localhost:3000',
 } = process.env;
 
 const app = await createGuestDevices({
-  inboxFile: INBOX_FILE,
+  messagesFile: MESSAGES_FILE,
   serverUrl: SERVER_URL,
   print: console.log,
 });

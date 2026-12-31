@@ -2,7 +2,7 @@
   "name": "booking-confirmation-delivery",
   "version": "1.0.0",
   "private": true,
-  "description": "Delivers a booking's confirmation code to its guest until it is acknowledged, and shows it only once.",
+  "description": "Sends a booking's confirmation code by SMS or email until its arrival is acknowledged, and never twice.",
   "type": "module",
   "engines": {
     "node": ">=22.18"

@@ -43,7 +43,7 @@ export class Dispatcher {
   async #poll(): Promise<void> {
     const { signal } = this.#stopping;
     while (!signal.aborted) {
-      // Does not wait for the attempts to finish, so one slow device cannot hold up the others.
+      // Does not wait for the attempts to finish, so one slow answer cannot hold up the others.
       await this.#startDueAttempts().catch((error) => {
         this.#options.log.error({ err: error }, 'could not start the due attempts, will try again');
       });

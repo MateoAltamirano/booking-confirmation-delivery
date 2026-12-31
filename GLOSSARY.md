@@ -61,7 +61,7 @@ Arrived on the guest device. A confirmation is received once, however many attem
 _Avoid_: Sent, delivered
 
 **Acknowledgement**:
-The provider's statement that the confirmation was received.
+The provider's statement that the confirmation was received. For email, it can only speak for the guest's mail server.
 _Avoid_: Receipt, response, callback
 
 **Pending**:

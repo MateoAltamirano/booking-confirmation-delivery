@@ -136,7 +136,7 @@ export class Bookings {
    * This is saved before anything is sent, and it is the only rule behind retries. If no acknowledgement arrives
    * in time, for whatever reason, the delivery is simply due again. That includes a crash of this server.
    *
-   * Deliveries with the fewest attempts go first, so devices that never answer cannot hold up new bookings.
+   * Deliveries with the fewest attempts go first, so the ones that are never acknowledged cannot hold up new bookings.
    */
   startDueAttempts(limit: number): Promise<Booking[]> {
     return this.#file.update((bookings) => {
