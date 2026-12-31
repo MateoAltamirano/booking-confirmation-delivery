@@ -26,11 +26,13 @@ export class TestSystem {
   readonly #options: ServerOptions;
 
   static async start(t: TestContext, options: Partial<ServerOptions> = {}): Promise<TestSystem> {
+    let system: TestSystem | undefined;
+    t.after(() => system?.shutDown()); // registered first, so that nothing is still being saved when the directory goes
+
     const directory = await temporaryDirectory(t);
     const devices = new TestGuestDevices(await Inbox.open(join(directory, 'inbox.json')));
-    const system = new TestSystem(directory, devices, options);
+    system = new TestSystem(directory, devices, options);
     await system.restart();
-    t.after(() => system.shutDown());
     return system;
   }
 
