@@ -53,7 +53,7 @@ async function playStory(): Promise<void> {
   server = await startServer();
   check('the booking is still there, and so are its attempts', (await deliveryStatus()).attempts >= attempts);
 
-  step(4, "Ana's device is back online and tells the server, but its acknowledgements get lost");
+  step(4, "Ana's device is back online, but the acknowledgements get lost");
   const nextAttemptAt = await until('a wait that is worth skipping', async () => {
     const dueAt = Date.parse((await deliveryStatus()).nextAttemptAt);
     return dueAt > Date.now() + 1_500 && dueAt;

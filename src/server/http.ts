@@ -34,12 +34,6 @@ const acknowledgement = {
   properties: { deliveryId: { type: 'string' } },
 };
 
-const reconnection = {
-  type: 'object',
-  required: ['guest'],
-  properties: { guest: contact },
-};
-
 /** Translates between HTTP and the bookings. It holds no rules about delivery. */
 export async function createHttpInterface(options: HttpOptions): Promise<FastifyInstance> {
   const { bookings, now, overdueAfterMs, lookupsPerMinute, logTo } = options;
@@ -82,11 +76,6 @@ export async function createHttpInterface(options: HttpOptions): Promise<Fastify
       return isKnown ? reply.code(204).send() : fail(reply, 404, 'There is no such delivery.');
     },
   );
-
-  app.post<{ Body: { guest: string } }>('/reconnections', { schema: { body: reconnection } }, async (request, reply) => {
-    await bookings.bringAttemptsForward(request.body.guest.toLowerCase());
-    return reply.code(204).send(); // the answer does not tell whether this guest has a booking
-  });
 
   app.get<{ Params: { code: string } }>(
     '/:code',

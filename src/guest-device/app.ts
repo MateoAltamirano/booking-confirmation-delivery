@@ -51,17 +51,13 @@ export async function createGuestDevices({ inboxFile, serverUrl, print }: GuestD
     print(`${guest} gets an ${guest.includes('@') ? 'email' : 'SMS'}: your code for ${reservationId} is ${confirmationCode}`);
   }
 
-  function acknowledge({ guest, deliveryId }: Confirmation): void {
-    if (modeOf(guest) === 'losing-acknowledgements') print(`${guest}: acknowledgement lost`);
-    else void tellServer('/acknowledgements', { deliveryId });
-  }
-
   /** Nothing is lost if this fails, because the server tries again until it gets an acknowledgement. */
-  async function tellServer(path: string, message: object): Promise<void> {
-    await fetch(new URL(path, serverUrl), {
+  function acknowledge({ guest, deliveryId }: Confirmation): void {
+    if (modeOf(guest) === 'losing-acknowledgements') return print(`${guest}: acknowledgement lost`);
+    fetch(new URL('/acknowledgements', serverUrl), {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
-      body: JSON.stringify(message),
+      body: JSON.stringify({ deliveryId }),
     }).catch((error) => print(`could not reach the server: ${error}`));
   }
 
@@ -74,7 +70,6 @@ export async function createGuestDevices({ inboxFile, serverUrl, print }: GuestD
       modes.set(guest, mode);
       print(`${guest} is now ${mode}`);
       if (mode !== 'offline') {
-        void tellServer('/reconnections', { guest });
         for (const message of await inbox.release(guest)) {
           show(message);
           acknowledge(message);

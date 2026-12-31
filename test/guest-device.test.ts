@@ -21,11 +21,9 @@ const sms = { ...email, deliveryId: '0b7e6c1e-52c9-4a55-8f0b-3c1d5a9e2f47', gues
 
 async function startDevices(t: TestContext) {
   const acknowledgements: string[] = [];
-  const reconnections: string[] = [];
   const server = createServer(async (request, response) => {
-    const { deliveryId, guest } = (await json(request)) as { deliveryId: string; guest: string };
+    const { deliveryId } = (await json(request)) as { deliveryId: string };
     if (request.url === '/acknowledgements') acknowledgements.push(deliveryId);
-    if (request.url === '/reconnections') reconnections.push(guest);
     response.writeHead(204).end();
   }).listen(0, '127.0.0.1');
   await once(server, 'listening');
@@ -45,7 +43,7 @@ async function startDevices(t: TestContext) {
       device: async (guest: string) => (await app.inject({ method: 'GET', url: `/devices/${guest}` })).json(),
     };
   };
-  return { ...(await start()), restart: start, directory, server, acknowledgements, reconnections };
+  return { ...(await start()), restart: start, directory, server, acknowledgements };
 }
 
 describe('simulated providers and guest devices', () => {
@@ -123,18 +121,6 @@ describe('simulated providers and guest devices', () => {
 
     assert.deepEqual(acknowledgements, []);
     assert.equal((await device('ANA@example.com')).received.length, 1);
-  });
-
-  test('tells the server when it is back online', async (t) => {
-    const { reconnections, setMode } = await startDevices(t);
-
-    await setMode('ana@example.com', 'offline');
-    await sleep(100);
-    assert.deepEqual(reconnections, []);
-
-    await setMode('ana@example.com', 'online');
-    await eventually('the report arrives', () => reconnections.length > 0);
-    assert.deepEqual(reconnections, ['ana@example.com']);
   });
 
   test('carry on when the server cannot be reached', async (t) => {

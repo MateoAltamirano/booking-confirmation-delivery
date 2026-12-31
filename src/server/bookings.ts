@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { DurableFile } from '../shared/durable-file.ts';
 import { drawUnusedCode } from './confirmation-code.ts';
-import { type RetryTimings, shortestWait, waitAfterAttempt } from './retry-wait.ts';
+import { type RetryTimings, waitAfterAttempt } from './retry-wait.ts';
 
 export type Booking = Readonly<{
   confirmationCode: string;
@@ -11,7 +11,6 @@ export type Booking = Readonly<{
   /** Random and secret: knowing it is what allows a device to acknowledge this delivery. */
   deliveryId: string;
   attempts: number;
-  lastAttemptAt: number | null;
   nextAttemptAt: number;
   deliveredAt: number | null;
 }>;
@@ -87,7 +86,6 @@ export class Bookings {
         createdAt: now,
         deliveryId: randomUUID(),
         attempts: 0,
-        lastAttemptAt: null,
         nextAttemptAt: now,
         deliveredAt: null,
       };
@@ -113,27 +111,9 @@ export class Bookings {
         .map((booking) => {
           const attempts = booking.attempts + 1;
           const nextAttemptAt = now + waitAfterAttempt(attempts, this.#timings);
-          return { ...booking, attempts, lastAttemptAt: now, nextAttemptAt };
+          return { ...booking, attempts, nextAttemptAt };
         });
       return { value: withChanges(bookings, started), result: started };
-    });
-  }
-
-  /**
-   * Makes the pending deliveries to a guest due now, because their device says it is back online.
-   *
-   * Anyone can claim that. So it only ever brings an attempt forward, and never closer to the last one than the
-   * shortest wait. However often it is repeated, it cannot flood a device or overlap with an attempt in progress.
-   */
-  bringAttemptsForward(contact: string): Promise<void> {
-    return this.#file.update((bookings) => {
-      const now = this.#now();
-      const soonest = (booking: Booking) => Math.max(now, (booking.lastAttemptAt ?? 0) + shortestWait(this.#timings));
-      const sooner = Object.values(bookings)
-        .filter((booking) => booking.contact === contact && !isDelivered(booking))
-        .filter((booking) => soonest(booking) < booking.nextAttemptAt)
-        .map((booking) => ({ ...booking, nextAttemptAt: soonest(booking) }));
-      return { value: withChanges(bookings, sooner), result: undefined };
     });
   }
 

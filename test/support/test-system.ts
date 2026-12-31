@@ -96,9 +96,4 @@ export class TestSystem {
   acknowledge(deliveryId: string) {
     return this.post('/acknowledgements', { deliveryId });
   }
-
-  /** What a device sends when it is back online. */
-  reconnect(guest: string) {
-    return this.post('/reconnections', { guest });
-  }
 }
