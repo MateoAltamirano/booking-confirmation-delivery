@@ -7,7 +7,7 @@ import { MINUTE, SECOND, TestSystem } from './support/test-system.ts';
 /** Ana has two bookings and Ben has one. Their devices have been offline for so long that the waits are a minute. */
 async function startWithOfflineDevices(t: TestContext) {
   const system = await TestSystem.start(t);
-  system.devices.behaviour = 'offline';
+  system.devices.behaviour = 'unreachable';
   await system.book('ANA-1', 'ana@example.com');
   await system.book('ANA-2', 'ana@example.com');
   await system.book('BEN-1', 'ben@example.com');
@@ -47,7 +47,7 @@ describe('a device that reports it is back online', () => {
     const system = await TestSystem.start(t);
     await system.book('DELIVERED', 'ana@example.com');
     await system.pass(0);
-    system.devices.behaviour = 'offline';
+    system.devices.behaviour = 'unreachable';
     await system.book('PENDING', 'ben@example.com');
     await system.pass(0);
     await system.reconnect('ben@example.com');

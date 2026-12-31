@@ -12,6 +12,6 @@ const app = await createGuestDevices({
   print: console.log,
 });
 const address = await app.listen({ host: 'localhost', port: Number(PORT) });
-console.log(`Simulated guest devices are listening on ${address}`);
+console.log(`Simulated providers and guest devices are listening on ${address}`);
 
 for (const signal of ['SIGINT', 'SIGTERM'] as const) process.once(signal, () => void app.close());

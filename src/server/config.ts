@@ -4,7 +4,8 @@ export type Config = Readonly<{
   host: string;
   port: number;
   dataFile: string;
-  guestDeviceUrl: string;
+  smsUrl: string;
+  emailUrl: string;
   pushTimeoutMs: number;
   lookupsPerMinute: number;
   stopWithinMs: number;
@@ -19,7 +20,8 @@ export function readConfig(env: Environment): Config {
     host: env.HOST ?? 'localhost',
     port: wholeNumber(env, 'PORT', 3000, 0), // 0 picks any free port
     dataFile: env.DATA_FILE ?? 'data/bookings.json',
-    guestDeviceUrl: url(env, 'GUEST_DEVICE_URL', 'http://localhost:4000/confirmations'),
+    smsUrl: url(env, 'SMS_URL', 'http://localhost:4000/sms'),
+    emailUrl: url(env, 'EMAIL_URL', 'http://localhost:4000/emails'),
     pushTimeoutMs: wholeNumber(env, 'PUSH_TIMEOUT_MS', 3_000),
     lookupsPerMinute: wholeNumber(env, 'LOOKUPS_PER_MINUTE', 30),
     stopWithinMs: wholeNumber(env, 'STOP_WITHIN_MS', 5_000), // Docker kills after 10 seconds

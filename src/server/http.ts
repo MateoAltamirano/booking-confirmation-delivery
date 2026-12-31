@@ -15,7 +15,9 @@ export type HttpOptions = Readonly<{
   logTo?: LogDestination | undefined;
 }>;
 
-const contact = { type: 'string', format: 'email', maxLength: 254 };
+const emailAddress = { type: 'string', format: 'email', maxLength: 254 };
+const phoneNumber = { type: 'string', pattern: '^\\+[1-9]\\d{6,14}$' }; // international, so each number has one spelling
+const contact = { anyOf: [emailAddress, phoneNumber] };
 
 const bookingRequest = {
   type: 'object',

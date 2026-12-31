@@ -2,9 +2,9 @@ import { Inbox } from '../../src/guest-device/inbox.ts';
 import type { Channel } from '../../src/server/channel.ts';
 import type { Confirmation } from '../../src/shared/confirmation.ts';
 
-export type Behaviour = 'online' | 'offline' | 'losing-acknowledgements';
+export type Behaviour = 'online' | 'unreachable' | 'losing-acknowledgements';
 
-/** Every guest's device, in memory. It decides what is a repeat with the same inbox as the simulated device. */
+/** The provider and every guest's device, in memory. It recognises repeats with the same inbox as the simulated provider. */
 export class TestGuestDevices implements Channel {
   behaviour: Behaviour = 'online';
   /** Every push the server made, whether or not it arrived. */
@@ -21,13 +21,13 @@ export class TestGuestDevices implements Channel {
 
   async push(confirmation: Confirmation): Promise<void> {
     this.pushes.push(confirmation);
-    if (this.behaviour === 'offline') throw new Error('unreachable');
+    if (this.behaviour === 'unreachable') throw new Error('unreachable');
 
     await this.receive(confirmation);
     if (this.behaviour === 'online') await this.acknowledge(confirmation.deliveryId);
   }
 
   async receive(confirmation: Confirmation): Promise<void> {
-    if (await this.#inbox.receive(confirmation)) this.shown.push(confirmation);
+    if ((await this.#inbox.receive(confirmation)) === 'arrived') this.shown.push(confirmation);
   }
 }

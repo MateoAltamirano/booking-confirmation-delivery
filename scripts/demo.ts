@@ -94,7 +94,8 @@ function startServer(): Promise<ChildProcess> {
   return start('server', 'src/server/main.ts', `${serverUrl}/healthz`, {
     PORT: new URL(serverUrl).port,
     DATA_FILE: join(directory, 'bookings.json'),
-    GUEST_DEVICE_URL: `${devicesUrl}/confirmations`,
+    SMS_URL: `${devicesUrl}/sms`,
+    EMAIL_URL: `${devicesUrl}/emails`,
     FIRST_WAIT_MS: '1000',
     MAX_WAIT_MS: '3000',
     PUSH_TIMEOUT_MS: '500',

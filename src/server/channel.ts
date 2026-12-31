@@ -1,4 +1,5 @@
 import type { Confirmation } from '../shared/confirmation.ts';
+import { channelOf } from './contact.ts';
 
 /** How confirmations leave the server. */
 export interface Channel {
@@ -9,7 +10,7 @@ export interface Channel {
   push(confirmation: Confirmation): Promise<void>;
 }
 
-/** Pushes confirmations to the guest device over HTTP. */
+/** Hands confirmations to a messaging provider over HTTP. */
 export class WebhookChannel implements Channel {
   readonly #url: string;
   readonly #timeoutMs: number;
@@ -28,6 +29,11 @@ export class WebhookChannel implements Channel {
       redirect: 'error', // the code must not go to an address we did not choose
     });
     await response.body?.cancel(); // we only need the status, and this frees the connection
-    if (!response.ok) throw new Error(`the guest device answered ${response.status}`);
+    if (!response.ok) throw new Error(`the provider answered ${response.status}`);
   }
+}
+
+/** Sends each confirmation by SMS or by email, depending on its contact. */
+export function byContact(channels: Readonly<Record<'sms' | 'email', Channel>>): Channel {
+  return { push: (confirmation) => channels[channelOf(confirmation.guest)].push(confirmation) };
 }

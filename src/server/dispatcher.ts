@@ -65,7 +65,7 @@ export class Dispatcher {
       await channel.push({ deliveryId, confirmationCode, reservationId, guest: contact });
       log.info({ reservationId, attempt: attempts }, 'confirmation pushed, waiting for the acknowledgement');
     } catch (error) {
-      log.info({ reservationId, attempt: attempts, reason: reasonOf(error) }, 'guest device not reached, will try again');
+      log.info({ reservationId, attempt: attempts, reason: reasonOf(error) }, 'provider not reached, will try again');
     }
   }
 }

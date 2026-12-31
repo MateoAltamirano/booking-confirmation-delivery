@@ -1,13 +1,16 @@
-import { WebhookChannel } from './channel.ts';
+import { byContact, WebhookChannel } from './channel.ts';
 import { readConfig } from './config.ts';
 import { createServer } from './server.ts';
 
 const config = readConfig(process.env);
-const { host, port, dataFile, guestDeviceUrl, pushTimeoutMs, lookupsPerMinute, stopWithinMs, timings } = config;
+const { host, port, dataFile, smsUrl, emailUrl, pushTimeoutMs, lookupsPerMinute, stopWithinMs, timings } = config;
 
 const { app, dispatcher, stop } = await createServer({
   dataFile,
-  channel: new WebhookChannel(guestDeviceUrl, pushTimeoutMs),
+  channel: byContact({
+    sms: new WebhookChannel(smsUrl, pushTimeoutMs),
+    email: new WebhookChannel(emailUrl, pushTimeoutMs),
+  }),
   timings,
   lookupsPerMinute,
   logTo: process.stdout,

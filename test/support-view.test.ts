@@ -34,7 +34,7 @@ describe('support view', () => {
 
   test('flags a delivery as overdue after 10 minutes, and keeps trying', async (t) => {
     const system = await TestSystem.start(t);
-    system.devices.behaviour = 'offline';
+    system.devices.behaviour = 'unreachable';
     await system.book('R123', 'ana@example.com');
     const isOverdue = async () => (await system.get('/bookings/R123')).json().overdue;
 
@@ -65,7 +65,7 @@ describe('operations', () => {
 
     await system.book('R1', 'ana@example.com');
     await system.pass(0);
-    system.devices.behaviour = 'offline';
+    system.devices.behaviour = 'unreachable';
     await system.book('R2', 'ben@example.com');
     await system.pass(10 * MINUTE);
     await system.book('R3', 'eva@example.com');

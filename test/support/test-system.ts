@@ -15,7 +15,7 @@ const DEFAULTS = {
 
 /**
  * The real server, reached through its HTTP interface and saving to a real file.
- * Only the clock and the guest devices are simulated.
+ * Only the clock, the provider and the guest devices are simulated.
  */
 export class TestSystem {
   readonly directory: string;
