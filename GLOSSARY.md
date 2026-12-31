@@ -19,18 +19,22 @@ The person who made the reservation and must receive its confirmation.
 _Avoid_: User, customer, client
 
 **Contact**:
-The email address or phone number that a booking's confirmation goes to. A booking has exactly one.
+The email address or phone number that a booking's confirmation goes to. A booking has one at a time.
 _Avoid_: Recipient, account
 
 **Confirmation Code**:
-The five-character code that identifies a booking to its guest. No two bookings share one.
+The five-character code that identifies a booking to its guest. No two bookings ever share one, not even after it was replaced.
 _Avoid_: Token, reference, booking ID
 
 ### Delivery
 
 **Confirmation**:
-The message that gives a guest their confirmation code. A booking has exactly one.
+The message that gives a guest their confirmation code. A booking has one at a time, and each goes to a single contact.
 _Avoid_: Notification
+
+**Replaced**:
+Said of a confirmation whose booking has got another contact since. Its code no longer works, and its acknowledgement no longer counts.
+_Avoid_: Cancelled, expired, revoked
 
 **Channel**:
 How a confirmation travels: by SMS to a phone number, or by email to an email address.
@@ -45,7 +49,7 @@ The phone or inbox on which the guest reads a confirmation. It can neither recog
 _Avoid_: Client, receiver, subscriber
 
 **Delivery**:
-The whole effort to get one confirmation to its guest, from the first attempt until it is acknowledged.
+The whole effort to get one confirmation to its guest, from the first attempt until it is acknowledged or replaced.
 _Avoid_: Send, attempt
 
 **Attempt**:

@@ -16,6 +16,7 @@ describe('support view', () => {
       deliveryStatus: 'pending',
       guest: 'a***@example.com',
       createdAt: '2026-01-01T12:00:00.000Z',
+      contactChangedAt: null,
       overdue: false,
       attempts: 1,
       deliveredAt: null,

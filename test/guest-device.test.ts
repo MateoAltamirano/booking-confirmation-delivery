@@ -16,6 +16,7 @@ const email = {
   confirmationCode: 'a2b34',
   reservationId: 'R123',
   guest: 'ana@example.com',
+  replacesEarlierCode: false,
 };
 const sms = { ...email, deliveryId: '0b7e6c1e-52c9-4a55-8f0b-3c1d5a9e2f47', guest: '+59171234567' };
 

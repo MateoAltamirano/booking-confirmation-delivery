@@ -95,6 +95,10 @@ export class TestSystem {
     return this.post('/bookings', { reservationId, guest });
   }
 
+  changeContact(reservationId: string, guest: string) {
+    return this.#server.app.inject({ method: 'PATCH', url: `/bookings/${reservationId}`, payload: { guest } });
+  }
+
   acknowledge(deliveryId: string) {
     return this.post('/acknowledgements', { deliveryId });
   }

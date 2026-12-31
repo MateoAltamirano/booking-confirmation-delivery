@@ -6,4 +6,6 @@ export type Confirmation = Readonly<{
   reservationId: string;
   /** The email address or phone number that it goes to. */
   guest: string;
+  /** The guest may have an earlier code, sent to another contact, that no longer works. */
+  replacesEarlierCode: boolean;
 }>;

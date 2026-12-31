@@ -47,8 +47,10 @@ export async function createGuestDevices({ inboxFile, serverUrl, print }: GuestD
   }
 
   /** The saved message is what the guest sees. Printing only draws attention to it. */
-  function show({ guest, confirmationCode, reservationId }: Confirmation): void {
-    print(`${guest} gets an ${guest.includes('@') ? 'email' : 'SMS'}: your code for ${reservationId} is ${confirmationCode}`);
+  function show({ guest, confirmationCode, reservationId, replacesEarlierCode }: Confirmation): void {
+    const kind = guest.includes('@') ? 'email' : 'SMS';
+    const note = replacesEarlierCode ? '. It replaces any earlier code' : '';
+    print(`${guest} gets an ${kind}: your code for ${reservationId} is ${confirmationCode}${note}`);
   }
 
   /** Nothing is lost if this fails, because the server tries again until it gets an acknowledgement. */

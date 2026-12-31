@@ -59,10 +59,12 @@ export class Dispatcher {
     }
   }
 
-  async #attempt({ deliveryId, confirmationCode, reservationId, contact, attempts }: Booking): Promise<void> {
+  async #attempt(booking: Booking): Promise<void> {
+    const { deliveryId, confirmationCode, reservationId, contact, attempts } = booking;
     const { channel, log } = this.#options;
+    const replacesEarlierCode = booking.contactChangedAt !== undefined;
     try {
-      await channel.push({ deliveryId, confirmationCode, reservationId, guest: contact });
+      await channel.push({ deliveryId, confirmationCode, reservationId, guest: contact, replacesEarlierCode });
       log.info({ reservationId, attempt: attempts }, 'confirmation pushed, waiting for the acknowledgement');
     } catch (error) {
       log.info({ reservationId, attempt: attempts, reason: reasonOf(error) }, 'provider not reached, will try again');

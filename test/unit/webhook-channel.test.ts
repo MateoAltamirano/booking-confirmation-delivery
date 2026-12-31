@@ -12,6 +12,7 @@ const confirmation = {
   confirmationCode: 'a2b34',
   reservationId: 'R123',
   guest: 'ana@example.com',
+  replacesEarlierCode: false,
 };
 
 async function listen(t: TestContext, listener: RequestListener): Promise<string> {
