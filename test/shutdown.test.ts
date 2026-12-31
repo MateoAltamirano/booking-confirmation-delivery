@@ -9,15 +9,15 @@ import { setTimeout as sleep } from 'node:timers/promises';
 import { eventually } from './support/eventually.ts';
 import { temporaryDirectory } from './support/temporary-directory.ts';
 
-/** Starts the real server process, and a device that takes a moment to answer. */
+/** Starts the real server process, and a provider that takes a moment to answer. */
 async function startProcess(t: TestContext) {
   const pushes: string[] = [];
-  const device = createServer((_request, response) => {
+  const provider = createServer((_request, response) => {
     pushes.push('started');
     setTimeout(() => response.writeHead(202).end(() => pushes.push('answered')), 300);
   }).listen(0, '127.0.0.1');
-  await once(device, 'listening');
-  t.after(() => device.close());
+  await once(provider, 'listening');
+  t.after(() => provider.close());
 
   const child: ChildProcess = spawn(process.execPath, ['src/server/main.ts'], {
     env: {
@@ -25,7 +25,7 @@ async function startProcess(t: TestContext) {
       PORT: '0', // any free port
       HOST: '127.0.0.1',
       DATA_FILE: join(await temporaryDirectory(t), 'bookings.json'),
-      GUEST_DEVICE_URL: `http://127.0.0.1:${(device.address() as AddressInfo).port}/confirmations`,
+      EMAIL_URL: `http://127.0.0.1:${(provider.address() as AddressInfo).port}/emails`,
       STOP_WITHIN_MS: '1000',
     },
     stdio: ['ignore', 'pipe', 'inherit'],

@@ -1,5 +1,7 @@
 # Send at least once, and drop repeats on the guest device
 
+Amended by [ADR 0002](0002-let-the-provider-drop-repeats-on-sms-and-email.md): SMS and email are now the channels, and their provider drops the repeats.
+
 We must keep trying until a confirmation is acknowledged, and the guest must never receive it twice. When an acknowledgement is lost, the server cannot tell that apart from a confirmation that never arrived, so no server-side rule can satisfy both. We therefore let the server send more than once, give every attempt of a delivery the same delivery ID, and make the guest device show the first copy, drop the rest and acknowledge them all.
 
 ## Considered Options

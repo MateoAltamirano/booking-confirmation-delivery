@@ -44,10 +44,10 @@ describe('looking up a booking', () => {
   });
 
   test('never leaves a code, contact or delivery ID in the logs', async (t) => {
-    const system = await TestSystem.start(t, { lookupsPerMinute: 5 });
+    const system = await TestSystem.start(t, { lookupsPerMinute: 3 });
     await system.book('R123', 'ana@example.com');
     await system.pass(0);
-    const { confirmationCode, deliveryId } = system.devices.shown[0]!;
+    const { confirmationCode } = system.devices.shown[0]!;
 
     await system.get(`/${confirmationCode}`);
     await system.get(`/${confirmationCode.toUpperCase()}?from=email`);
@@ -55,14 +55,24 @@ describe('looking up a booking', () => {
     await system.get(`/${confirmationCode}/details`);
     await system.post('/bookings', { reservationId: 'R123', guest: 'ana@example.com', extra: confirmationCode });
     await system.post('/bookings', { reservationId: 'R 9', guest: 'ana@example.com' });
-    await system.reconnect('ana@example.com');
-    await system.post('/reconnections', { device: 'ana@example.com' });
-    for (let i = 0; i < 5; i++) await system.get(`/${confirmationCode}`); // the last ones hit the limit
+
+    system.devices.behaviour = 'losing-acknowledgements';
+    await system.book('R456', '+59171234567');
+    await system.pass(0);
+    await system.changeContact('R456', 'ana.new@example.com');
+    await system.changeContact('R456', 'ana.new');
+    await system.pass(0);
+    const { shown } = system.devices;
+    await system.acknowledge(shown[1]!.deliveryId); // of the replaced confirmation
+    for (const { confirmationCode } of shown) await system.get(`/${confirmationCode}`); // the last ones hit the limit
 
     const logs = system.logs.join('').toLowerCase();
     assert.ok(logs.includes('r123'), 'the logs should still say which reservation they are about');
-    for (const secret of [confirmationCode, 'ana@example.com', deliveryId]) {
-      assert.ok(!logs.includes(secret), `found ${secret} in the logs`);
+    assert.equal(shown.length, 3);
+    for (const { confirmationCode, deliveryId, guest } of shown) {
+      for (const secret of [confirmationCode, deliveryId, guest]) {
+        assert.ok(!logs.includes(secret), `found ${secret} in the logs`);
+      }
     }
   });
 });

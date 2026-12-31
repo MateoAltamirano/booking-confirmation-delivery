@@ -1,6 +1,6 @@
 import { join } from 'node:path';
 import type { TestContext } from 'node:test';
-import { Inbox } from '../../src/guest-device/inbox.ts';
+import { ProviderMessages } from '../../src/guest-device/provider-messages.ts';
 import { createServer, type Server, type ServerOptions } from '../../src/server/server.ts';
 import { temporaryDirectory } from './temporary-directory.ts';
 import { TestGuestDevices } from './test-guest-devices.ts';
@@ -15,7 +15,7 @@ const DEFAULTS = {
 
 /**
  * The real server, reached through its HTTP interface and saving to a real file.
- * Only the clock and the guest devices are simulated.
+ * Only the clock, the provider and the guest devices are simulated.
  */
 export class TestSystem {
   readonly directory: string;
@@ -26,11 +26,13 @@ export class TestSystem {
   readonly #options: ServerOptions;
 
   static async start(t: TestContext, options: Partial<ServerOptions> = {}): Promise<TestSystem> {
+    let system: TestSystem | undefined;
+    t.after(() => system?.shutDown()); // registered first, so that nothing is still being saved when the directory goes
+
     const directory = await temporaryDirectory(t);
-    const devices = new TestGuestDevices(await Inbox.open(join(directory, 'inbox.json')));
-    const system = new TestSystem(directory, devices, options);
+    const devices = new TestGuestDevices(await ProviderMessages.open(join(directory, 'messages.json')));
+    system = new TestSystem(directory, devices, options);
     await system.restart();
-    t.after(() => system.shutDown());
     return system;
   }
 
@@ -93,12 +95,11 @@ export class TestSystem {
     return this.post('/bookings', { reservationId, guest });
   }
 
-  acknowledge(deliveryId: string) {
-    return this.post('/acknowledgements', { deliveryId });
+  changeContact(reservationId: string, guest: string) {
+    return this.#server.app.inject({ method: 'PATCH', url: `/bookings/${reservationId}`, payload: { guest } });
   }
 
-  /** What a device sends when it is back online. */
-  reconnect(guest: string) {
-    return this.post('/reconnections', { guest });
+  acknowledge(deliveryId: string) {
+    return this.post('/acknowledgements', { deliveryId });
   }
 }

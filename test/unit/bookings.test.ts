@@ -16,7 +16,6 @@ describe('bookings', () => {
     await booked;
 
     const [attempt] = await started;
-    assert.equal(attempt!.lastAttemptAt, 3_000);
     assert.ok(attempt!.nextAttemptAt >= 7_000, 'the shortest wait after the first attempt is 4 seconds');
   });
 });

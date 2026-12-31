@@ -3,15 +3,15 @@ import { mkdir, rm } from 'node:fs/promises';
 import { join } from 'node:path';
 import { describe, test } from 'node:test';
 import { setTimeout as sleep } from 'node:timers/promises';
-import { Inbox } from '../src/guest-device/inbox.ts';
+import { ProviderMessages } from '../src/guest-device/provider-messages.ts';
 import type { Channel } from '../src/server/channel.ts';
 import { eventually } from './support/eventually.ts';
 import { MINUTE, SECOND, TestSystem } from './support/test-system.ts';
 
 describe('delivery', () => {
-  test('keeps trying while the device is offline, and succeeds once it is back', async (t) => {
+  test('keeps trying while the provider cannot be reached, and succeeds once it is back', async (t) => {
     const system = await TestSystem.start(t);
-    system.devices.behaviour = 'offline';
+    system.devices.behaviour = 'unreachable';
     await system.book('R123', 'ana@example.com');
 
     for (let attempt = 0; attempt < 100; attempt++) await system.pass(1.2 * MINUTE); // two hours
@@ -25,7 +25,7 @@ describe('delivery', () => {
 
   test('waits longer after each attempt, but never less than it takes an acknowledgement to arrive', async (t) => {
     const system = await TestSystem.start(t);
-    system.devices.behaviour = 'offline';
+    system.devices.behaviour = 'unreachable';
     await system.book('R123', 'ana@example.com');
     await system.pass(0);
 
@@ -87,7 +87,7 @@ describe('delivery', () => {
 
   test('continues after the server crashes, without starting over', async (t) => {
     const system = await TestSystem.start(t);
-    system.devices.behaviour = 'offline';
+    system.devices.behaviour = 'unreachable';
     await system.book('R123', 'ana@example.com');
     for (let attempt = 0; attempt < 4; attempt++) await system.pass(1.2 * MINUTE);
 
@@ -100,18 +100,18 @@ describe('delivery', () => {
     assert.equal(system.devices.shown.length, 1);
   });
 
-  test('does not show a confirmation again after the device restarts', async (t) => {
+  test('does not show a confirmation again after the provider restarts', async (t) => {
     const system = await TestSystem.start(t);
     system.devices.behaviour = 'losing-acknowledgements';
     await system.book('R123', 'ana@example.com');
     await system.pass(0);
 
-    const restartedDevice = await Inbox.open(join(system.directory, 'inbox.json'));
+    const restartedProvider = await ProviderMessages.open(join(system.directory, 'messages.json'));
 
-    assert.equal(await restartedDevice.receive(system.devices.pushes[0]!), false);
+    assert.equal(await restartedProvider.receive(system.devices.pushes[0]!), 'repeat');
   });
 
-  test('is not held up by another guest whose device never answers', async (t) => {
+  test('is not held up by an attempt for another guest that never gets an answer', async (t) => {
     const reached: string[] = [];
     let release = () => {};
     t.after(() => release());
@@ -125,9 +125,9 @@ describe('delivery', () => {
     system.dispatcher.start();
 
     await system.book('R1', 'silent@example.com');
-    await eventually('the silent device is tried', () => reached.includes('silent@example.com'));
+    await eventually('the attempt without an answer starts', () => reached.includes('silent@example.com'));
     await system.book('R2', 'ana@example.com');
-    await eventually("Ana's device is tried", () => reached.includes('ana@example.com'));
+    await eventually('the attempt for Ana starts', () => reached.includes('ana@example.com'));
   });
 
   test('never runs more than 100 attempts at the same time', async (t) => {
@@ -155,7 +155,7 @@ describe('delivery', () => {
 
   test('tries new bookings first when there is too much to do at once', async (t) => {
     const system = await TestSystem.start(t);
-    system.devices.behaviour = 'offline';
+    system.devices.behaviour = 'unreachable';
     await Promise.all(Array.from({ length: 100 }, (_, i) => system.book(`R${i}`, `guest${i}@example.com`)));
     await system.pass(0);
 

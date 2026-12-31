@@ -77,7 +77,22 @@ describe('booking', () => {
     assert.deepEqual(system.devices.shown.map(({ guest }) => guest), ['ana@example.com']);
   });
 
-  test('rejects requests without a usable reservation ID and email address', async (t) => {
+  test('can go to a phone number, which is masked just like an email address', async (t) => {
+    const system = await TestSystem.start(t);
+
+    assert.equal((await system.book('R123', '+59171234567')).statusCode, 201);
+    await system.pass(0);
+
+    const { confirmationCode, guest } = system.devices.shown[0]!;
+    assert.equal(guest, '+59171234567');
+    assert.equal((await system.get(`/${confirmationCode}`)).json().guest, '***67');
+
+    for (const number of ['+2901234', '+123456789012345']) { // the shortest and the longest
+      assert.equal((await system.book(number, number)).statusCode, 201, number);
+    }
+  });
+
+  test('rejects requests without a usable reservation ID and contact', async (t) => {
     const system = await TestSystem.start(t);
     const guest = 'ana@example.com';
 
@@ -91,6 +106,12 @@ describe('booking', () => {
       { reservationId: 123, guest },
       { reservationId: 'R123', guest: 'ana' },
       { reservationId: 'R123', guest: null },
+      { reservationId: 'R123', guest: '71234567' }, // which country?
+      { reservationId: 'R123', guest: '0059171234567' },
+      { reservationId: 'R123', guest: '+591 71234567' }, // a second spelling would look like a different contact
+      { reservationId: 'R123', guest: '+0591712345' }, // no country code starts with 0
+      { reservationId: 'R123', guest: '+290123' },
+      { reservationId: 'R123', guest: '+1234567890123456' },
     ]) {
       const reply = await system.post('/bookings', invalid);
       assert.equal(reply.statusCode, 400, JSON.stringify(invalid));

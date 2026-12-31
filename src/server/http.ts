@@ -15,7 +15,9 @@ export type HttpOptions = Readonly<{
   logTo?: LogDestination | undefined;
 }>;
 
-const contact = { type: 'string', format: 'email', maxLength: 254 };
+const emailAddress = { type: 'string', format: 'email', maxLength: 254 };
+const phoneNumber = { type: 'string', pattern: '^\\+[1-9]\\d{6,14}$' }; // international, so each number has one spelling
+const contact = { anyOf: [emailAddress, phoneNumber] };
 
 const bookingRequest = {
   type: 'object',
@@ -26,17 +28,20 @@ const bookingRequest = {
   },
 };
 
+const contactChange = {
+  type: 'object',
+  required: ['guest'],
+  properties: { guest: contact },
+};
+
 const acknowledgement = {
   type: 'object',
   required: ['deliveryId'],
   properties: { deliveryId: { type: 'string' } },
 };
 
-const reconnection = {
-  type: 'object',
-  required: ['guest'],
-  properties: { guest: contact },
-};
+const NOT_BOOKED = 'This reservation has not been booked.';
+const NO_CODE_LEFT = 'No confirmation code is free. Try again later.';
 
 /** Translates between HTTP and the bookings. It holds no rules about delivery. */
 export async function createHttpInterface(options: HttpOptions): Promise<FastifyInstance> {
@@ -67,7 +72,27 @@ export async function createHttpInterface(options: HttpOptions): Promise<Fastify
         case 'different-contact':
           return fail(reply, 409, 'This reservation is already booked with a different contact.');
         case 'no-code-left':
-          return fail(reply, 503, 'No confirmation code is free. Try again later.');
+          return fail(reply, 503, NO_CODE_LEFT);
+      }
+    },
+  );
+
+  // Whoever can call this can redirect a guest's code. Like the other booking routes, it is for internal systems only.
+  app.patch<{ Params: { reservationId: string }; Body: { guest: string } }>(
+    '/bookings/:reservationId',
+    { schema: { body: contactChange } },
+    async (request, reply) => {
+      const result = await bookings.changeContact(request.params.reservationId, request.body.guest.toLowerCase());
+      switch (result.outcome) {
+        case 'changed':
+        case 'same-contact':
+          return status(result.booking);
+        case 'not-booked':
+          return fail(reply, 404, NOT_BOOKED);
+        case 'already-delivered':
+          return fail(reply, 409, 'The confirmation is already delivered, so its contact can no longer change.');
+        case 'no-code-left':
+          return fail(reply, 503, NO_CODE_LEFT);
       }
     },
   );
@@ -80,11 +105,6 @@ export async function createHttpInterface(options: HttpOptions): Promise<Fastify
       return isKnown ? reply.code(204).send() : fail(reply, 404, 'There is no such delivery.');
     },
   );
-
-  app.post<{ Body: { guest: string } }>('/reconnections', { schema: { body: reconnection } }, async (request, reply) => {
-    await bookings.bringAttemptsForward(request.body.guest.toLowerCase());
-    return reply.code(204).send(); // the answer does not tell whether this guest has a booking
-  });
 
   app.get<{ Params: { code: string } }>(
     '/:code',
@@ -100,9 +120,10 @@ export async function createHttpInterface(options: HttpOptions): Promise<Fastify
   // For support staff: did the guest get it? Deliberately without the code.
   app.get<{ Params: { reservationId: string } }>('/bookings/:reservationId', async (request, reply) => {
     const booking = await bookings.findByReservation(request.params.reservationId);
-    if (!booking) return fail(reply, 404, 'This reservation has not been booked.');
+    if (!booking) return fail(reply, 404, NOT_BOOKED);
     return {
       ...details(booking),
+      contactChangedAt: booking.contactChangedAt === undefined ? null : toIso(booking.contactChangedAt),
       overdue: isOverdue(booking, now(), overdueAfterMs),
       attempts: booking.attempts,
       nextAttemptAt: isDelivered(booking) ? null : toIso(booking.nextAttemptAt),
@@ -119,7 +140,7 @@ export async function createHttpInterface(options: HttpOptions): Promise<Fastify
       .send(
         gauge('confirmations_pending', 'Not acknowledged yet, including overdue ones.', all.length - delivered) +
           gauge('confirmations_overdue', 'Pending for so long that a person should step in.', overdue) +
-          gauge('confirmations_delivered', 'Acknowledged by the guest device.', delivered),
+          gauge('confirmations_delivered', 'Acknowledged by the provider.', delivered),
       );
   });
 

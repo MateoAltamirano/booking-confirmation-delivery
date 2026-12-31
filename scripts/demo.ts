@@ -1,5 +1,6 @@
 /**
- * Plays the whole story with real processes: an offline device, a killed server and lost acknowledgements.
+ * Plays the whole story with real processes: a phone that is off, a killed server, a new contact and lost
+ * acknowledgements.
  * It exits with an error if a promise is broken, so CI also runs it as the end-to-end test.
  */
 import { type ChildProcess, spawn } from 'node:child_process';
@@ -11,7 +12,8 @@ import { join } from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { styleText } from 'node:util';
 
-const GUEST = 'ana@example.com';
+const PHONE = '+59171234567';
+const EMAIL = 'ana@example.com';
 const directory = await mkdtemp(join(tmpdir(), 'booking-demo-'));
 const serverUrl = `http://localhost:${await freePort()}`;
 const devicesUrl = `http://localhost:${await freePort()}`;
@@ -34,18 +36,19 @@ async function playStory(): Promise<void> {
   await startDevices();
   let server = await startServer();
 
-  step(1, "Ana's device is offline when the booking system books reservation R123");
-  await setMode('offline');
-  const booked = await request('POST', `${serverUrl}/bookings`, { reservationId: 'R123', guest: GUEST });
+  step(1, "Ana's phone is off when the booking system books reservation R123");
+  await setMode(PHONE, 'offline');
+  const booked = await request('POST', `${serverUrl}/bookings`, { reservationId: 'R123', guest: PHONE });
   check('the booking is accepted', booked.status === 201);
 
-  step(2, 'The server keeps trying');
+  step(2, 'The server keeps trying, because nobody acknowledges the SMS');
   const { attempts } = await until('several attempts', async () => {
     const delivery = await deliveryStatus();
     return delivery.attempts >= 3 && delivery;
   });
   check(`after ${attempts} attempts, the delivery is still pending`, (await deliveryStatus()).deliveryStatus === 'pending');
-  check("nothing has reached Ana's device", (await received()).length === 0);
+  const phone = await device(PHONE);
+  check('the provider holds one SMS, and nothing has reached the phone', phone.held === 1 && phone.received.length === 0);
 
   step(3, 'The server is killed without warning (kill -9) and started again');
   server.kill('SIGKILL');
@@ -53,48 +56,57 @@ async function playStory(): Promise<void> {
   server = await startServer();
   check('the booking is still there, and so are its attempts', (await deliveryStatus()).attempts >= attempts);
 
-  step(4, "Ana's device is back online and tells the server, but its acknowledgements get lost");
-  const nextAttemptAt = await until('a wait that is worth skipping', async () => {
-    const dueAt = Date.parse((await deliveryStatus()).nextAttemptAt);
-    return dueAt > Date.now() + 1_500 && dueAt;
-  });
-  await setMode('losing-acknowledgements');
-  const { confirmationCode: code } = await until('the confirmation', async () => (await received())[0]);
-  const secondsEarly = (nextAttemptAt - Date.now()) / 1_000;
-  console.log(`   Ana sees: your code is ${styleText('bold', code)}`);
-  check(`the server did not wait for the next due time, ${secondsEarly.toFixed(1)} seconds later`, secondsEarly > 0);
-  await until('a repeat', async () => (await received())[0]!.repeatsDropped > 0);
-  check('it could not know that the confirmation arrived, so it sent it again', (await deliveryStatus()).deliveryStatus === 'pending');
-  check('the device dropped the repeat, so Ana saw it once', (await received()).length === 1);
-  check('the code was not in the reply to the booking system', !booked.text.includes(code));
+  step(4, 'Ana changes the contact to an email address, but its acknowledgements get lost');
+  await setMode(EMAIL, 'losing-acknowledgements');
+  const changed = await request('PATCH', `${serverUrl}/bookings/R123`, { guest: EMAIL });
+  check('the change is accepted', changed.status === 200);
+  const { confirmationCode: code, replacesEarlierCode } = await until('the email', async () => (await device(EMAIL)).received[0]);
+  console.log(`   Ana's inbox: your code is ${styleText('bold', code)}`);
+  check('the email says that any other code no longer works', replacesEarlierCode);
+  await until('a repeat', async () => (await device(EMAIL)).received[0]!.repeatsDropped > 0);
+  check('the server could not know that it arrived, so it sent it again', (await deliveryStatus()).deliveryStatus === 'pending');
+  check('the provider dropped the repeat, so Ana got one email', (await timesShown(EMAIL)) === 1);
+  check('the code was in no reply to the booking system', ![booked, changed].some(({ text }) => text.includes(code)));
 
-  step(5, 'The acknowledgements get through');
-  await setMode('online');
+  step(5, 'The old phone is switched on, and gets the SMS that the provider was holding');
+  await setMode(PHONE, 'online');
+  const { confirmationCode: oldCode } = await until('the SMS', async () => (await device(PHONE)).received[0]);
+  console.log(`   Ana's old phone: your code is ${styleText('bold', oldCode)}`);
+  await sleep(300); // enough for its acknowledgement to reach the server
+  check('its acknowledgement does not count', (await deliveryStatus()).deliveryStatus === 'pending');
+  check('its code no longer works', (await request('GET', `${serverUrl}/${oldCode}`)).status === 404);
+
+  step(6, 'The acknowledgements of the email get through');
+  await setMode(EMAIL, 'online');
   const delivered = await until('the delivery', async () => {
     const delivery = await deliveryStatus();
     return delivery.deliveryStatus === 'delivered' && delivery;
   });
-  check(`delivered after ${delivered.attempts} attempts`, delivered.attempts > attempts);
+  check(`delivered after ${delivered.attempts} attempts at the new contact`, delivered.attempts > 1);
 
-  step(6, 'Ana looks up the booking with the code');
+  step(7, 'Ana looks up the booking with the new code');
   const found = await request('GET', `${serverUrl}/${code}`);
   check('it leads to reservation R123', found.json.reservationId === 'R123');
-  check('without revealing the full email address', !found.text.includes(GUEST));
+  check('without revealing the full email address', !found.text.includes(EMAIL));
 
-  step(7, 'The booking system sends the same request again');
-  const repeated = await request('POST', `${serverUrl}/bookings`, { reservationId: 'R123', guest: GUEST });
-  check('it gets the same booking', repeated.status === 200);
+  step(8, 'Once it is delivered, nothing changes any more');
+  const repeated = await request('PATCH', `${serverUrl}/bookings/R123`, { guest: EMAIL });
+  check('repeating the change does nothing', repeated.status === 200);
+  const tooLate = await request('PATCH', `${serverUrl}/bookings/R123`, { guest: PHONE });
+  check('another change comes too late', tooLate.status === 409);
   await sleep(4_000); // more than the longest wait
-  check('no attempts follow, and Ana gets nothing new', (await deliveryStatus()).attempts === delivered.attempts && (await received()).length === 1);
+  check('no attempts follow', (await deliveryStatus()).attempts === delivered.attempts);
+  check('Ana gets nothing new', (await timesShown(PHONE)) === 1 && (await timesShown(EMAIL)) === 1);
 
-  console.log(styleText('green', `\nEverything held: ${delivered.attempts} attempts, 1 confirmation received.`));
+  console.log(styleText('green', '\nEverything held: Ana got one email, and its code is the only one that works.'));
 }
 
 function startServer(): Promise<ChildProcess> {
   return start('server', 'src/server/main.ts', `${serverUrl}/healthz`, {
     PORT: new URL(serverUrl).port,
     DATA_FILE: join(directory, 'bookings.json'),
-    GUEST_DEVICE_URL: `${devicesUrl}/confirmations`,
+    SMS_URL: `${devicesUrl}/sms`,
+    EMAIL_URL: `${devicesUrl}/emails`,
     FIRST_WAIT_MS: '1000',
     MAX_WAIT_MS: '3000',
     PUSH_TIMEOUT_MS: '500',
@@ -102,9 +114,9 @@ function startServer(): Promise<ChildProcess> {
 }
 
 function startDevices(): Promise<ChildProcess> {
-  return start('guest-devices', 'src/guest-device/main.ts', `${devicesUrl}/devices/${GUEST}`, {
+  return start('guest-devices', 'src/guest-device/main.ts', `${devicesUrl}/devices/${PHONE}`, {
     PORT: new URL(devicesUrl).port,
-    INBOX_FILE: join(directory, 'guest-devices.json'),
+    MESSAGES_FILE: join(directory, 'guest-devices.json'),
     SERVER_URL: serverUrl,
   });
 }
@@ -129,17 +141,24 @@ async function request(method: string, url: string, body?: object) {
 
 async function deliveryStatus() {
   const response = await fetch(`${serverUrl}/bookings/R123`);
-  return (await response.json()) as { deliveryStatus: string; attempts: number; nextAttemptAt: string };
+  return (await response.json()) as { deliveryStatus: string; attempts: number };
 }
 
-async function received() {
-  const { received } = await (await fetch(`${devicesUrl}/devices/${GUEST}`)).json();
-  return received as { confirmationCode: string; repeatsDropped: number }[];
+async function device(contact: string) {
+  const response = await fetch(`${devicesUrl}/devices/${contact}`);
+  type Received = { confirmationCode: string; replacesEarlierCode: boolean; repeatsDropped: number };
+  return (await response.json()) as { held: number; received: Received[] };
 }
 
-async function setMode(mode: string): Promise<void> {
+/** How often a message appeared on a device. The simulator prints a line each time. */
+async function timesShown(contact: string): Promise<number> {
+  const log = await readFile(join(directory, 'guest-devices.log'), 'utf8');
+  return log.split('\n').filter((line) => line.startsWith(`${contact} gets an`)).length;
+}
+
+async function setMode(contact: string, mode: string): Promise<void> {
   const headers = { 'content-type': 'application/json' };
-  await fetch(`${devicesUrl}/devices/${GUEST}`, { method: 'PUT', headers, body: JSON.stringify({ mode }) });
+  await fetch(`${devicesUrl}/devices/${contact}`, { method: 'PUT', headers, body: JSON.stringify({ mode }) });
 }
 
 async function until<T>(what: string, attempt: () => Promise<T | false | undefined>): Promise<T> {
